@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="de-CH">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>3 PdF – Anmelden</title>
+<style>body{font:1rem system-ui,sans-serif;background:#f0f6f4;color:#132a28;margin:2rem}main{max-width:26rem;margin:auto;background:white;border:1px solid #d3e0dd;border-radius:.8rem;padding:1.5rem}label{display:block;font-weight:600}input{max-width:100%;font:inherit;padding:.4rem}button{font:inherit;background:#076858;color:white;border:0;border-radius:.4rem;padding:.5rem .85rem}</style></head>
+<body><main><h1>3 PdF</h1><form method="post">
+{% csrf_token %}
+{{ form.as_p }}
+<input type="hidden" name="next" value="{{ next }}">
+<button>Anmelden</button>
+</form></main></body></html>
