@@ -85,8 +85,8 @@ const defaults = {
   updatedByUnit: {},
   adminMapObjects: [],
   vehicles: [
-    {id: 'v1', unit: 'Ambos', inventory: 'INV-101', label: 'Personentransporter', service: ''},
-    {id: 'v2', unit: 'Kdo Z', inventory: 'INV-102', label: 'Dienstfahrzeug', service: ''}
+    {id: 'v1', unit: 'Ambos', inventory: 'INV-101', comment: ''},
+    {id: 'v2', unit: 'Kdo Z', inventory: 'INV-102', comment: ''}
   ],
   entries: [
     {id: 'e1', block: 'Rahmenprogramm', unit: '', title: 'Einführung', start: '08:00', end: '09:00', owner: 'Kursleitung'},
@@ -116,7 +116,7 @@ for (const [index, unit] of units.entries()) {
     while (data.vehicles.some(vehicle => vehicle.id === 'fleet-' + index + '-' + slot ||
         vehicle.inventory === unit + '-' + String(slot).padStart(2, '0'))) slot++;
     data.vehicles.push({id:'fleet-' + index + '-' + slot, unit, inventory:unit + '-' + String(slot).padStart(2,'0'),
-      label:'Beispielfahrzeug ' + number, service:'', comment:''});
+      comment:''});
   }
 }
 
@@ -238,9 +238,7 @@ function status(kp) {
 function vehicleForm(vehicle) {
   return '<form class="form" data-vehicle="' + esc(vehicle.id) + '" data-unit="' + esc(vehicle.unit) + '">' +
     '<label>Nr.<input name="inventory" required maxlength="40" value="' + esc(vehicle.inventory) + '"></label>' +
-    '<label>Bezeichnung<input name="label" required maxlength="100" value="' + esc(vehicle.label) + '"></label>' +
-    '<label>Nächster Servicetermin<input type="date" name="service" value="' + esc(vehicle.service) + '"></label>' +
-    '<label>Kommentar<textarea name="comment" rows="3" maxlength="500">' + esc(vehicle.comment) + '</textarea></label>' +
+    '<label>Kommentare<textarea name="comment" rows="3" maxlength="500">' + esc(vehicle.comment) + '</textarea></label>' +
     '<div class="matrix-actions"><button class="primary">Speichern</button>' +
     '<button type="button" class="secondary" data-close-vehicle>Abbrechen</button></div></form>';
 }
@@ -252,8 +250,7 @@ function openVehicle(id) {
   const dialog = content.querySelector('#vehicle-dialog');
   dialog.innerHTML = '<h3 id="vehicle-title">Fahrzeug ' + esc(vehicle.inventory) + '</h3><p>' + esc(vehicle.unit) +
     '</p>' + (vehicle.unit === editUnit() ? vehicleForm(vehicle) :
-      '<dl><dt>Bezeichnung</dt><dd>' + esc(vehicle.label) + '</dd><dt>Nächster Servicetermin</dt><dd>' +
-      esc(vehicle.service || '–') + '</dd><dt>Kommentar</dt><dd class="preserve-lines">' + esc(vehicle.comment || '–') +
+      '<dl><dt>Kommentare</dt><dd class="preserve-lines">' + esc(vehicle.comment || '–') +
       '</dd></dl><button type="button" class="secondary" data-close-vehicle>Schliessen</button>');
   dialog.showModal();
 }
@@ -264,13 +261,11 @@ function vehicles(kp) {
     '<tr data-vehicle-row="' + esc(vehicle.id) + '">' + (kp ? '<td>' + esc(vehicle.unit) + '</td>' : '') +
     '<th scope="row"><button type="button" class="secondary" data-open-vehicle="' + esc(vehicle.id) +
     '" aria-label="' + esc('Details zu Fahrzeug ' + vehicle.inventory) + '">' + esc(vehicle.inventory) + '</button></th>' +
-    '<td>' + esc(vehicle.label) + '</td><td>' + esc(vehicle.service || '–') +
-    '</td><td class="preserve-lines">' + esc(vehicle.comment || '–') + '</td></tr>').join('');
+    '<td class="preserve-lines">' + esc(vehicle.comment || '–') + '</td></tr>').join('');
   return '<h2>Mittelübersicht Fz</h2><p>' + visible.length + ' Fahrzeuge</p>' +
     '<div class="table-scroll" tabindex="0" aria-label="Fahrzeugtabelle"><table class="fleet-table"><thead><tr>' +
     (kp ? '<th scope="col">Zug</th>' : '') +
-    '<th scope="col">Nr.</th><th scope="col">Bezeichnung</th><th scope="col">Nächster Servicetermin</th>' +
-    '<th scope="col">Kommentar</th></tr></thead><tbody>' + rows +
+    '<th scope="col">Nr.</th><th scope="col">Kommentare</th></tr></thead><tbody>' + rows +
     '</tbody></table></div><dialog id="vehicle-dialog" aria-labelledby="vehicle-title"></dialog>';
 }
 
@@ -951,8 +946,8 @@ content.addEventListener('submit', event => {
   if (form.hasAttribute('data-vehicle')) {
     const unit = form.dataset.unit;
     if (!unit || unit !== editUnit()) return;
-    const fields = {inventory: read('inventory'), label: read('label'), service: read('service'), comment: read('comment')};
-    if (!fields.inventory || !fields.label) return;
+    const fields = {inventory: read('inventory'), comment: read('comment')};
+    if (!fields.inventory || !form.dataset.vehicle) return;
     if (form.dataset.vehicle) {
       const vehicle = data.vehicles.find(candidate => candidate.id === form.dataset.vehicle && candidate.unit === unit);
       if (!vehicle) return;
