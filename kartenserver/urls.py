@@ -14,9 +14,18 @@ from django.views.decorators.http import require_http_methods
 from .models import Karteneintrag
 
 UNITS = ("Kdo Z", "Ambos", "Bivio", "Canale")
+GENERAL = "General"
 SHARED = "Kp gemeinsam"
+REFERENCE = ("GRID", "Referenz", "BLEM")
+UNIT_LAYER_PREFIXES = ("myRED", "myBlue")
 COMMAND_ROLE = "Kp Kdt"
 TYPES = {"room": "Point", "access": "LineString", "area": "Polygon"}
+SYMBOL_KINDS = {
+    "observation-post": "room",
+    "friendly-recon": "room",
+    "reference-point": "room",
+    "obstacle-line": "access",
+}
 
 
 def account(user):
@@ -59,14 +68,34 @@ def valid_point(point):
     )
 
 
-def validate_record(payload, own_layer):
+def canonical_layer(layer):
+    if layer == SHARED:
+        return GENERAL
+    if layer in UNITS:
+        return f"myRED:{layer}"
+    return layer
+
+
+def layer_names(layer):
+    if layer == GENERAL:
+        return (GENERAL, SHARED)
+    if layer.startswith("myRED:"):
+        return (layer, layer.removeprefix("myRED:"))
+    return (layer,)
+
+
+def unit_layers(unit):
+    return tuple(f"{prefix}:{unit}" for prefix in UNIT_LAYER_PREFIXES)
+
+
+def validate_record(payload, layer):
     title = payload.get("title")
     kind = payload.get("kind")
     feature = payload.get("feature")
     if not isinstance(title, str) or not 0 < len(title.strip()) <= 100:
         raise ValueError("Ungültige Bezeichnung.")
-    if not isinstance(kind, str) or kind not in TYPES or payload.get("layer") != own_layer:
-        raise ValueError("Ungültiger Objekttyp oder Layer.")
+    if not isinstance(kind, str) or kind not in TYPES:
+        raise ValueError("Ungültiger Objekttyp.")
     geometry = feature.get("geometry") if isinstance(feature, dict) else None
     if not isinstance(geometry, dict) or geometry.get("type") != TYPES[kind]:
         raise ValueError("Ungültige Geometrie.")
@@ -84,8 +113,12 @@ def validate_record(payload, own_layer):
                  and (not polygon or vertices[0] == vertices[-1]))
     if not valid:
         raise ValueError("Ungültige Koordinaten.")
-    return dict(title=title.strip(), kind=kind, layer=own_layer,
-                feature={"type": "Feature", "properties": {},
+    properties = feature.get("properties")
+    symbol = properties.get("symbol") if isinstance(properties, dict) else None
+    if symbol is not None and (not isinstance(symbol, str) or SYMBOL_KINDS.get(symbol) != kind):
+        raise ValueError("Signatur passt nicht zum Objekttyp.")
+    return dict(title=title.strip(), kind=kind, layer=layer,
+                feature={"type": "Feature", "properties": {"symbol": symbol} if symbol else {},
                          "geometry": {"type": TYPES[kind], "coordinates": coordinates}})
 
 
@@ -95,8 +128,11 @@ def map_records(request):
     role = account(request.user)
     if not role or role["role"] == "admin":
         return JsonResponse({"error": "Zugriff verweigert."}, status=403)
-    own_layer = SHARED if role["role"] == "kp" else role["unit"]
-    allowed = (SHARED, *UNITS) if role["role"] == "kp" else (SHARED, own_layer)
+    is_command = role["role"] == "kp"
+    writable = (GENERAL,) if is_command else unit_layers(role["unit"])
+    readable_units = UNITS if is_command else (role["unit"],)
+    readable = (GENERAL, *(layer for unit in readable_units for layer in unit_layers(unit)))
+    readable_names = (*REFERENCE, *(name for layer in readable for name in layer_names(layer)))
     if request.method != "GET":
         try:
             if len(request.body) > 100_000:
@@ -104,22 +140,28 @@ def map_records(request):
             payload = json.loads(request.body)
             if not isinstance(payload, dict):
                 raise ValueError("Ungültige Anfrage.")
+            if request.method in ("POST", "PUT"):
+                layer = canonical_layer(payload.get("layer"))
+                if layer not in writable:
+                    return JsonResponse({"error": "Layer ist schreibgeschützt."}, status=403)
+                record = validate_record(payload, layer)
             if request.method == "POST":
-                Karteneintrag.objects.create(**validate_record(payload, own_layer))
+                Karteneintrag.objects.create(**record)
             else:
                 identifier = payload.get("id")
                 if not isinstance(identifier, str):
                     raise ValueError("Ungültige Kennung.")
-                existing = Karteneintrag.objects.filter(id=UUID(identifier), layer=own_layer)
+                existing = Karteneintrag.objects.filter(id=UUID(identifier))
                 if request.method == "PUT":
-                    changed = existing.update(**validate_record(payload, own_layer))
+                    changed = existing.filter(layer__in=layer_names(layer)).update(**record)
                 else:
-                    changed, _ = existing.delete()
+                    names = [name for layer in writable for name in layer_names(layer)]
+                    changed, _ = existing.filter(layer__in=names).delete()
                 if not changed:
                     return JsonResponse({"error": "Eintrag nicht gefunden."}, status=404)
         except (ValueError, UnicodeError) as error:
             return JsonResponse({"error": str(error)}, status=400)
-    records = Karteneintrag.objects.filter(layer__in=allowed).values("id", "title", "layer", "kind", "feature")
+    records = Karteneintrag.objects.filter(layer__in=readable_names).values("id", "title", "layer", "kind", "feature")
     return JsonResponse(list(records), safe=False)
 
 

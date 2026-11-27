@@ -43,8 +43,42 @@ summary{padding:.7rem 1rem;cursor:pointer}details ul{padding-right:1rem}details 
 .map-controls{margin-bottom:.7rem}.map-operation{padding:.55rem .7rem;margin-bottom:.6rem;background:#e8f2ef;border-radius:.5rem}.map-operation p{margin-bottom:.4rem}
 .map-list-heading{margin:1rem 0 .35rem}.map-records{padding:0;list-style:none;margin:.4rem 0}.map-records li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem;border-bottom:1px solid var(--line);padding:.55rem 0}.map-row-actions{display:flex;flex-wrap:wrap;gap:.35rem}.map-row-actions button{padding:.3rem .5rem}
 .map-layers{display:flex;flex-wrap:wrap;gap:.65rem;margin-bottom:.75rem;border:1px solid var(--line);border-radius:.5rem}.map-vertex{background:#fff;border:3px solid #ad5525;border-radius:50%}.map-operation .map-row-actions{display:flex;flex-wrap:wrap;gap:.4rem}
+.map-layer-name{display:inline-flex;align-items:center;gap:.35rem;font-weight:600}
+.map-layer-name::before{content:"";width:.65em;height:.65em;border-radius:.18rem;background:var(--layer-color)}
+.map-target{margin-bottom:.55rem}
+.map-object-label{max-width:16rem;white-space:normal;overflow-wrap:anywhere;font-weight:600}
+.map-symbol-field select{min-width:0}.map-symbol-preview{min-height:2rem;display:flex;align-items:center}
+.map-signature-icon{background:none;border:0}
 html[data-server] .views{display:none}.session-bar{width:min(1100px,calc(100% - 2rem));margin:.65rem auto;text-align:right}
-.fleet-table th[scope="row"]{background:white}.fleet-table tbody tr{cursor:pointer}.fleet-table tbody tr:hover{background:#f0f6f4}#vehicle-dialog{width:min(30rem,calc(100% - 2rem));padding:1.35rem;border:1px solid var(--line);border-radius:.65rem;color:var(--ink)}#vehicle-dialog .form{max-width:none}#vehicle-dialog::backdrop{background:#132a2890}
+.table-scroll .fleet-table{min-width:59rem}.fleet-table th,.fleet-table td{padding:.55rem .6rem}
+.fleet-table th[scope="row"]{background:transparent;white-space:normal;overflow-wrap:anywhere}
+.fleet-table time{white-space:nowrap}
+.fleet-table tbody tr{cursor:pointer}.fleet-table tbody tr:hover,.fleet-table tbody tr:focus-within{background:#f0f6f4}
+#vehicle-dialog{width:min(36rem,calc(100% - 2rem));padding:1.35rem;border:1px solid var(--line);border-radius:.65rem;color:var(--ink)}
+#vehicle-dialog .form{max-width:none}#vehicle-dialog::backdrop{background:#132a2890}
+.vehicle-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem .85rem}
+.vehicle-fields input{width:100%;min-width:0}.vehicle-fields .vehicle-comment{grid-column:1/-1}
+.vehicle-fields dt{font-weight:600}.vehicle-fields dd{margin:0;overflow-wrap:anywhere}
+.vehicle-level{padding:.35rem .45rem;border-radius:.3rem}.vehicle-level span{font-weight:600}
+.vehicle-level input{accent-color:var(--accent);padding:0}
+.vehicle-level-low{background:#fde4e2;color:#8e2424;font-weight:600}
+.vehicle-level-low input{accent-color:#8e2424}
+.vehicle-level-alert{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-width:480px){.vehicle-fields{grid-template-columns:minmax(0,1fr)}}
+.status-chapter+.status-chapter{border-top:1px solid var(--line);margin-top:1.5rem;padding-top:1.5rem}
+.status-group{margin-block:1.25rem}.status-group h3{margin:0 0 .45rem}
+.status-settings{display:grid;gap:.35rem;margin:0;border:1px solid var(--line);border-radius:.5rem}
+.status-settings label{display:flex;align-items:center;gap:.4rem}
+.status-unit{max-width:14rem;margin-bottom:1rem}.status-fields{max-width:38rem}
+.status-fields button,.status-counts button{justify-self:start}
+.status-counts{max-width:none}.status-counts .status-group{min-width:0;margin-block:.6rem}
+.status-counts table{min-width:0}.status-counts td,.status-counts th{padding:.4rem .5rem}
+.status-counts td input{width:5rem;padding:.3rem}.status-counts tfoot{font-weight:700}
+.status-light{display:inline-flex;align-items:center;gap:.35rem;font-weight:600}
+.status-light::before{content:"";width:.65em;height:.65em;border-radius:50%;background:currentColor}
+.status-light[data-light=green]{color:#07603f}.status-light[data-light=yellow]{color:#825200}
+.status-light[data-light=red]{color:#a02626}.status-light[data-light=unset]{color:var(--muted)}
+.connection-editor{margin-block:1rem}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
 </head>
@@ -52,6 +86,7 @@ html[data-server] .views{display:none}.session-bar{width:min(1100px,calc(100% - 
 <header><div><strong>3 PdF</strong><span>Oberflächenentwurf</span></div></header>
 <nav class="views" aria-label="Ansichten im Entwurf">
   <button type="button" data-view="login" aria-pressed="false">Login</button>
+  <button type="button" data-view="zug" data-preview-unit="Kdo Z" aria-pressed="false">Kdo Z</button>
   <button type="button" data-view="zug" data-preview-unit="Ambos" aria-pressed="true">Ambos</button>
   <button type="button" data-view="zug" data-preview-unit="Bivio" aria-pressed="false">Bivio</button>
   <button type="button" data-view="zug" data-preview-unit="Canale" aria-pressed="false">Canale</button>
@@ -83,6 +118,7 @@ const defaults = {
   matrixBaseDate: zurichDate(),
   preferences: {},
   updatedByUnit: {},
+  statusReports: {},
   adminMapObjects: [],
   vehicles: [
     {id: 'v1', unit: 'Ambos', inventory: 'INV-101', comment: ''},
@@ -128,6 +164,8 @@ let matrixDate = zurichDate();
 let matrixDayCount = 7;
 let personSort = {key: 'name', direction: 1};
 let personEditing = '';
+let statusUnit = 'Kdo Z';
+let networkEditing = '';
 const sections = [
   ['status', 'Statusübersicht'], ['map', 'Lagekarte'],
   ['matrix', 'Synchromatrix'], ['training', 'Ausbildungskontrolle'],
@@ -188,7 +226,7 @@ function preferences() {
 }
 
 function editUnit() {
-  return view === 'kp' ? 'Kdo Z' : view === 'zug' ? previewUnit : '';
+  return view === 'zug' ? previewUnit : '';
 }
 
 function formatUpdated(timestamp) {
@@ -200,16 +238,19 @@ function formatUpdated(timestamp) {
 function unitUpdates() {
   return '<h2>Letzte Aktualisierung pro Zug</h2><div class="cards unit-updates">' + units.map(unit => {
     const timestamp = data.updatedByUnit[unit];
+    const report = statusReport(unit);
+    const total = report.stand?.total;
     const people = data.people.filter(person => person.unit === unit);
     const summary = [...new Set(people.map(person => person.location))]
       .map(location => people.filter(person => person.location === location).length + ' ' + location).join(' · ');
     return '<section class="card"><h3>' + esc(unit) + '</h3><p>' + esc(summary || 'Keine Personen erfasst') + '</p><p>' +
       (timestamp ? '<time datetime="' + esc(timestamp) + '">' + esc(formatUpdated(timestamp)) + '</time>' : formatUpdated()) +
+      (total ? '</p><p>Gesamtstatus · ' + statusLight(total, lightColors[reportLights.indexOf(total)]) : '') +
       '</p></section>';
   }).join('') + '</div>';
 }
 
-function status(kp) {
+function personStatus(kp) {
   const columns = kp ? personColumns : personColumns.slice(1);
   const sortKey = columns.some(([key]) => key === personSort.key) ? personSort.key : 'name';
   const direction = sortKey === personSort.key ? personSort.direction : 1;
@@ -234,11 +275,316 @@ function status(kp) {
     header + '<th scope="col">Aktion</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
 }
 
+const statusChapters = [
+  ['stand', 'Stand und Auftrag'], ['mbg', 'MBG'], ['people', 'Personen'],
+  ['equipment', 'Schlüsselsysteme und Fz'], ['goods', 'Schlüsselgüter'],
+  ['connections', 'Verbindungen'], ['notes', 'Bemerkungen']
+];
+const statusOverview = ['overview', 'Letzte Aktualisierung pro Zug'];
+
+function statusChapterOptions(kp) {
+  return kp ? [statusOverview, ...statusChapters] : statusChapters;
+}
+
+function visibleStatusChapters(kp) {
+  const visible = preferences().visibleStatusChapters;
+  return Array.isArray(visible) ? visible : statusChapterOptions(kp).map(([key]) => key);
+}
+
+const reportLights = ['Grün', 'Gelb', 'Rot'];
+const connectionQualities = ['Gut', 'Eingeschränkt', 'Keine Verbindung'];
+const lightColors = ['green', 'yellow', 'red'];
+const equipmentColumns = ['Bestand', 'Defekt', 'Zerstört', 'In Reparatur', 'Verfügbar'];
+const reportTables = {
+  people: [{
+    title: 'Personenbestand', rows: ['Of', 'Höh Uof', 'Uof', 'Sdt'],
+    columns: ['Bestand', 'Disp.', 'Tot', 'Vermisst', 'Gefangen', 'Urlaub', 'Wache', 'Verletzt', 'Verfügbar'],
+    minimum: 60
+  }],
+  equipment: [
+    {title: 'Schlüsselsysteme', rows: ['MG 7.5 mm', 'Stgw 90', 'RLV', 'WBG', 'WBG LR', 'SE-135', 'SE-235', 'M8', 'Feldtelefon'],
+      columns: equipmentColumns, minimum: 50},
+    {title: 'Fahrzeuge', rows: ['Eagle', 'Duro', 'G-Klasse', 'G-Klasse M2+'],
+      columns: equipmentColumns, minimum: 50}
+  ],
+  goods: [{
+    title: 'Schlüsselgüter', rows: ['Batterien RLV', 'Batterien WBG LR', 'Bidon Benzin', 'Bidon Diesel', 'Treibstoff Fz'],
+    columns: ['Total', 'Verbraucht', 'Verfügbar'], minimum: 50, supplies: true
+  }]
+};
+
+function selectedStatusUnit() {
+  return view === 'kp' ? statusUnit : previewUnit;
+}
+
+function statusReport(unit) {
+  return data.statusReports[unit] ?? {};
+}
+
+function saveStatusReport(unit, updates, message, timestamp = new Date().toISOString()) {
+  data.statusReports[unit] = {...statusReport(unit), ...updates, updatedAt: timestamp};
+  save(message, unit, false);
+  const lastReport = content.querySelector('[data-last-report]');
+  if (lastReport) lastReport.innerHTML = reportTime(timestamp);
+  refreshStatusOverview();
+}
+
+function refreshStatusOverview() {
+  const overview = content.querySelector('[data-status-overview]');
+  if (overview) overview.innerHTML = unitUpdates();
+}
+
+function refreshPersonStatus() {
+  content.querySelector('[data-person-status]').innerHTML = personStatus(view === 'kp');
+}
+
+function refreshConnections() {
+  const unit = selectedStatusUnit();
+  content.querySelector('[data-status-networks]').innerHTML = reportConnections(statusReport(unit), unit === editUnit());
+}
+
+function statusLight(label, color = 'unset') {
+  return '<span class="status-light" data-light="' + color + '">' + esc(label) + '</span>';
+}
+
+function reportTime(timestamp) {
+  if (!timestamp) return '–';
+  const date = new Intl.DateTimeFormat('de-CH', {
+    dateStyle: 'short', timeStyle: 'medium', timeZone: 'Europe/Zurich'
+  }).format(new Date(timestamp));
+  return '<time datetime="' + esc(timestamp) + '">' + esc(date) + '</time>';
+}
+
+function reportTextFields(chapter, unit) {
+  if (chapter === 'stand') return [
+    ['location', 'Standort (KP)'], ['total', 'Gesamtstatus', reportLights], ['task', 'Auftrag', true]
+  ];
+  if (chapter === 'mbg') return (unit === 'Kdo Z'
+    ? ['MBG', 'ABC MBG', 'TEL MBG'] : ['MBG', 'MBG KP', 'TEL MBG', 'ABC MBG', 'MBG Kampf'])
+    .map(label => [label, label]);
+  if (chapter === 'contacts') return [
+    ['command', 'Kp Fhr'], ['unit', 'Z'], ['guard', 'Wache'], ['threema', 'THREEMA']
+  ];
+  return [['remarks', 'Besondere Bemerkungen', true]];
+}
+
+function reportText(chapter, unit, report, editable) {
+  const fields = reportTextFields(chapter, unit);
+  const values = report[chapter] ?? {};
+  if (!editable) return '<dl>' + fields.map(([key, label, type]) => {
+    const value = values[key];
+    const text = Array.isArray(type) ? statusLight(value || 'Nicht erfasst', lightColors[type.indexOf(value)]) :
+      esc(value || '–');
+    return '<dt><strong>' + label + '</strong></dt><dd class="preserve-lines">' + text + '</dd>';
+  }).join('') + '</dl>';
+
+  return '<form class="form status-fields" data-report-text="' + chapter + '">' + fields.map(([key, label, type]) => {
+    const value = values[key] ?? '';
+    let field;
+    if (Array.isArray(type)) {
+      field = '<select name="' + key + '"><option value="">Nicht erfasst</option>' + options(type, value) + '</select>';
+    } else if (type === true) {
+      field = '<textarea name="' + key + '" rows="4">' + esc(value) + '</textarea>';
+    } else {
+      field = '<input name="' + key + '" value="' + esc(value) + '">';
+    }
+    const caption = Array.isArray(type) ? statusLight(label, lightColors[type.indexOf(value)]) : label;
+    return '<label>' + caption + field + '</label>';
+  }).join('') + '<button class="primary">Speichern</button></form>';
+}
+
+function reportCountKey(group, row, column) {
+  return [group.title, row, column].join(':');
+}
+
+function reportCount(values, group, row, column) {
+  const read = key => values[reportCountKey(group, row, key)];
+  if (!group.supplies || column !== 'Verfügbar') return read(column);
+  if (read('Total') === undefined || read('Verbraucht') === undefined) return undefined;
+  return read('Total') - read('Verbraucht');
+}
+
+function reportAvailability(stock, available, minimum) {
+  if (!(stock > 0) || available === undefined) return '–';
+  const ratio = (available / stock) * 100;
+  const percent = new Intl.NumberFormat('de-CH', {maximumFractionDigits: 1}).format(ratio) + ' %';
+  return statusLight(percent, ratio > 80 ? 'green' : ratio >= minimum ? 'yellow' : 'red');
+}
+
+function reportCountTable(group, values, editable) {
+  const {title, rows, columns, supplies, minimum} = group;
+  const number = new Intl.NumberFormat('de-CH', {maximumFractionDigits: 2});
+  const display = value => value === undefined ? '–' : number.format(value);
+  const totals = Object.fromEntries(columns.map(column => {
+    const entries = rows.map(row => reportCount(values, group, row, column));
+    return [column, entries.every(value => value === undefined) ? undefined :
+      entries.reduce((sum, value) => sum + (value ?? 0), 0)];
+  }));
+  const completeAvailability = rows.every(row =>
+    (reportCount(values, group, row, 'Bestand') === undefined) ===
+    (reportCount(values, group, row, 'Verfügbar') === undefined));
+  const body = rows.map(row => '<tr><th scope="row">' + row + '</th>' + columns.map(column => {
+    const value = reportCount(values, group, row, column);
+    if (!editable || (supplies && column === 'Verfügbar')) return '<td>' + display(value) + '</td>';
+    return '<td><input type="number" min="0" step="' + (supplies ? '0.01' : '1') +
+      '" name="' + esc(reportCountKey(group, row, column)) + '" value="' + esc(value) +
+      '" aria-label="' + esc(row + ', ' + column) + '"></td>';
+  }).join('') + (supplies ? '<td>' + reportAvailability(reportCount(values, group, row, 'Total'),
+    reportCount(values, group, row, 'Verfügbar'), minimum) + '</td>' : '') + '</tr>').join('');
+  const footer = supplies ? '' : '<tfoot><tr><th scope="row">Total</th>' +
+    columns.map(column => '<td>' + (column === 'Verfügbar' && completeAvailability && totals.Bestand > 0
+      ? display(totals.Verfügbar) + ' · ' + reportAvailability(totals.Bestand, totals.Verfügbar, minimum)
+      : display(totals[column])) + '</td>').join('') + '</tr></tfoot>';
+  const heading = title === 'Personenbestand' ? 'Führung · Personenbestand' : title;
+  return '<section class="status-group">' + (supplies ? '' : '<h3>' + heading + '</h3>') +
+    '<p>Verfügbarkeit · Grün über 80 %, Gelb ' +
+    minimum + '–80 %, Rot unter ' + minimum + ' %</p><div class="table-scroll" tabindex="0" aria-label="' + title +
+    '"><table><thead><tr><th scope="col">' + (title === 'Personenbestand' ? 'Gradgruppe' : 'Position') + '</th>' +
+    columns.map(column => '<th scope="col">' + column + '</th>').join('') +
+    (supplies ? '<th scope="col">Anteil verfügbar</th>' : '') + '</tr></thead><tbody>' + body + '</tbody>' +
+    footer + '</table></div></section>';
+}
+
+function reportCounts(chapter, report, editable) {
+  const values = report[chapter] ?? {};
+  const tables = reportTables[chapter].map(group => reportCountTable(group, values, editable)).join('');
+  return editable ? '<form class="form status-counts" data-report-counts="' + chapter + '">' +
+    tables + '<button class="primary">Bestände speichern</button></form>' : tables;
+}
+
+function reportConnections(report, editable) {
+  const networks = report.networks ?? [];
+  const editing = editable ? networks.find(network => network.id === networkEditing) : undefined;
+  const rows = networks.map(network => '<tr><th scope="row">' + esc(network.name) + '</th><td>' +
+    statusLight(network.quality, lightColors[connectionQualities.indexOf(network.quality)]) +
+    '</td><td>' + reportTime(network.updatedAt) + '</td>' +
+    (editable ? '<td><button type="button" data-edit-network="' + esc(network.id) + '" aria-label="' +
+      esc(network.name + ' bearbeiten') + '">Bearbeiten</button></td>' : '') + '</tr>').join('');
+  const table = rows ? '<div class="table-scroll" tabindex="0" aria-label="Funknetze"><table><thead><tr>' +
+    '<th scope="col">Fk Netz</th><th scope="col">Qualität</th><th scope="col">Letzte Änderung</th>' +
+    (editable ? '<th scope="col">Aktion</th>' : '') + '</tr></thead><tbody>' + rows + '</tbody></table></div>' :
+    '<p>Keine Funknetze erfasst.</p>';
+  const form = editable ? '<form class="inline form connection-editor" data-network>' +
+    '<label>Fk Netz<input name="name" required value="' + esc(editing?.name) + '"></label>' +
+    '<label>Qualität<select name="quality" required><option value="">Qualität wählen</option>' +
+    options(connectionQualities, editing?.quality) + '</select></label><button class="primary">' +
+    (editing ? 'Änderung speichern' : 'Fk Netz hinzufügen') + '</button>' +
+    (editing ? '<button type="button" class="secondary" data-cancel-network>Abbrechen</button>' : '') + '</form>' : '';
+  return table + form;
+}
+
+function status(kp) {
+  const visible = visibleStatusChapters(kp);
+  const displayed = statusChapters.filter(([key]) => visible.includes(key));
+  const overview = kp && visible.includes('overview') ? '<div data-status-overview>' + unitUpdates() + '</div>' : '';
+  if (!displayed.length) return overview || '<p>In der Konfiguration kannst du Abschnitte der Statusübersicht einblenden.</p>';
+  const unit = selectedStatusUnit();
+  const report = statusReport(unit);
+  const editable = unit === editUnit();
+  const picker = kp ? '<div class="form status-unit"><label>Formation der Statusmeldung<select data-status-unit>' +
+    options(units, unit) + '</select></label></div>' : '';
+  const chapters = {
+    stand: () => '<p>Letzte Meldung · <span data-last-report>' + reportTime(report.updatedAt) + '</span></p>' +
+      reportText('stand', unit, report, editable),
+    mbg: () => reportText('mbg', unit, report, editable),
+    people: () => '<div data-person-status>' + personStatus(kp) + '</div>' + reportCounts('people', report, editable),
+    equipment: () => reportCounts('equipment', report, editable),
+    goods: () => reportCounts('goods', report, editable),
+    connections: () => '<div data-status-networks>' + reportConnections(report, editable) +
+      '</div><section class="status-group"><h3>Kontaktwege</h3>' +
+      reportText('contacts', unit, report, editable) + '</section>',
+    notes: () => reportText('notes', unit, report, editable)
+  };
+  return overview + picker + displayed.map(([key, label]) =>
+    '<section class="status-chapter">' + (key === 'people' ? '' : '<h2>' + label + '</h2>') +
+    chapters[key]() + '</section>').join('');
+}
+
+
+const vehicleColumns = [
+  ['inventory', 'Nr.'], ['tank', 'Tank'], ['ammunition', 'Munition'], ['material', 'Material'],
+  ['comment', 'Kommentare'], ['driver', 'Fahrer'], ['radioOperator', 'Funker'],
+  ['commander', 'Fz Kdt'], ['observer', 'Beobachter']
+];
+const vehicleLevelKeys = ['tank', 'ammunition', 'material'];
+const vehicleCrewKeys = ['driver', 'radioOperator', 'commander', 'observer'];
+const defaultVehicleWarningThreshold = 30;
+
+function vehicleWarningThreshold() {
+  return vehiclePercent(preferences().vehicleWarningThreshold) ?? defaultVehicleWarningThreshold;
+}
+
+function vehiclePercent(value) {
+  const match = String(value ?? '').trim().match(/^(\d+(?:[.,]\d+)?)\s*%?$/);
+  if (!match) return null;
+  const percent = Number(match[1].replace(',', '.'));
+  return percent <= 100 ? Math.round(percent) : null;
+}
+
+function vehicleLevelIsLow(percent) {
+  return percent !== null && percent <= vehicleWarningThreshold();
+}
+
+function vehicleCrewMember(people, value) {
+  const person = people.find(candidate => candidate.id === value);
+  if (person) return person;
+  const matches = people.filter(candidate => candidate.name === value || candidate.rank + ' ' + candidate.name === value);
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
+function vehicleDetail(tag, vehicle, key, people) {
+  const isLevel = vehicleLevelKeys.includes(key);
+  const percent = isLevel ? vehiclePercent(vehicle[key]) : null;
+  const low = vehicleLevelIsLow(percent);
+  const person = vehicleCrewKeys.includes(key) ? vehicleCrewMember(people, vehicle[key]) : undefined;
+  const text = isLevel ? (percent === null ? '–' : percent + ' %') : (person?.name || vehicle[key] || '–');
+  return '<' + tag + ' class="preserve-lines' + (low ? ' vehicle-level-low' : '') + '">' + esc(text) +
+    (low ? '<span class="vehicle-level-alert"> (Warnschwelle erreicht)</span>' : '') + '</' + tag + '>';
+}
+
+function updateVehicleLevel(field) {
+  const percent = field.valueAsNumber;
+  const low = vehicleLevelIsLow(percent);
+  const text = percent + ' %';
+  const label = field.closest('label');
+  field.removeAttribute('data-level-unset');
+  field.setAttribute('aria-valuetext', text + (low ? ', Warnschwelle erreicht' : ''));
+  label.querySelector('[data-level-value]').textContent = text;
+  label.classList.toggle('vehicle-level-low', low);
+}
 
 function vehicleForm(vehicle) {
-  return '<form class="form" data-vehicle="' + esc(vehicle.id) + '" data-unit="' + esc(vehicle.unit) + '">' +
-    '<label>Nr.<input name="inventory" required maxlength="40" value="' + esc(vehicle.inventory) + '"></label>' +
-    '<label>Kommentare<textarea name="comment" rows="3" maxlength="500">' + esc(vehicle.comment) + '</textarea></label>' +
+  const people = data.people.filter(person => person.unit === vehicle.unit)
+    .sort((a, b) => personCollator.compare(a.name, b.name));
+  const fields = vehicleColumns.map(([key, label]) => {
+    const value = esc(vehicle[key]);
+    if (vehicleLevelKeys.includes(key)) {
+      const percent = vehiclePercent(vehicle[key]);
+      const low = vehicleLevelIsLow(percent);
+      const text = percent === null ? '–' : percent + ' %';
+      return '<label class="vehicle-level' + (low ? ' vehicle-level-low' : '') + '">' + label +
+        '<span data-level-value aria-hidden="true">' + text + '</span>' +
+        '<input type="range" name="' + key + '" min="0" max="100" step="1" value="' + (percent ?? 50) +
+        '" data-vehicle-level' + (percent === null ? ' data-level-unset' : '') + ' aria-valuetext="' +
+        (percent === null ? 'Nicht erfasst' : text + (low ? ', Warnschwelle erreicht' : '')) + '"></label>';
+    }
+    if (vehicleCrewKeys.includes(key)) {
+      const selected = vehicleCrewMember(people, vehicle[key]);
+      const previous = !selected && value ? '<option disabled selected>' + value + ' (bisher)</option>' : '';
+      return '<label>' + label + '<select name="' + key + '">' + previous +
+        '<option value="">Nicht zugeteilt</option>' +
+        people.map(person => '<option value="' + esc(person.id) + '"' +
+          (person === selected ? ' selected' : '') + '>' + esc(person.rank + ' ' + person.name) + '</option>').join('') +
+        '</select></label>';
+    }
+    if (key === 'comment') {
+      return '<label class="vehicle-comment">' + label +
+        '<textarea name="comment" rows="3" maxlength="500">' + value + '</textarea></label>';
+    }
+    return '<label>' + label + '<input name="' + key + '"' +
+      (key === 'inventory' ? ' required maxlength="40"' : '') + ' value="' + value + '"></label>';
+  }).join('');
+  return '<form class="form" data-vehicle="' + esc(vehicle.id) + '"><div class="vehicle-fields">' + fields + '</div>' +
     '<div class="matrix-actions"><button class="primary">Speichern</button>' +
     '<button type="button" class="secondary" data-close-vehicle>Abbrechen</button></div></form>';
 }
@@ -248,24 +594,34 @@ function openVehicle(id) {
     (view === 'kp' || (view === 'zug' && record.unit === previewUnit)));
   if (!vehicle) return;
   const dialog = content.querySelector('#vehicle-dialog');
-  dialog.innerHTML = '<h3 id="vehicle-title">Fahrzeug ' + esc(vehicle.inventory) + '</h3><p>' + esc(vehicle.unit) +
-    '</p>' + (vehicle.unit === editUnit() ? vehicleForm(vehicle) :
-      '<dl><dt>Kommentare</dt><dd class="preserve-lines">' + esc(vehicle.comment || '–') +
-      '</dd></dl><button type="button" class="secondary" data-close-vehicle>Schliessen</button>');
+  const people = data.people.filter(person => person.unit === vehicle.unit);
+  const details = vehicle.unit === editUnit() ? vehicleForm(vehicle) :
+    '<dl class="vehicle-fields">' + vehicleColumns.slice(1).map(([key, label]) =>
+      '<div' + (key === 'comment' ? ' class="vehicle-comment"' : '') + '><dt>' + label +
+      '</dt>' + vehicleDetail('dd', vehicle, key, people) + '</div>').join('') +
+    '</dl><button type="button" class="secondary" data-close-vehicle>Schliessen</button>';
+  dialog.innerHTML = '<h3 id="vehicle-title">Fahrzeug ' + esc(vehicle.inventory) + '</h3><p>' +
+    esc(vehicle.unit) + ' · Zuletzt bearbeitet ' + reportTime(vehicle.updatedAt) + '</p>' + details;
   dialog.showModal();
 }
 
 function vehicles(kp) {
-  const visible = data.vehicles.filter(vehicle => kp || vehicle.unit === previewUnit);
-  const rows = visible.map(vehicle =>
-    '<tr data-vehicle-row="' + esc(vehicle.id) + '">' + (kp ? '<td>' + esc(vehicle.unit) + '</td>' : '') +
-    '<th scope="row"><button type="button" class="secondary" data-open-vehicle="' + esc(vehicle.id) +
-    '" aria-label="' + esc('Details zu Fahrzeug ' + vehicle.inventory) + '">' + esc(vehicle.inventory) + '</button></th>' +
-    '<td class="preserve-lines">' + esc(vehicle.comment || '–') + '</td></tr>').join('');
-  return '<h2>Mittelübersicht Fz</h2><p>' + visible.length + ' Fahrzeuge</p>' +
+  const visible = kp ? units.flatMap(unit => data.vehicles.filter(vehicle => vehicle.unit === unit)) :
+    data.vehicles.filter(vehicle => vehicle.unit === previewUnit);
+  const rows = visible.map(vehicle => {
+    const people = data.people.filter(person => person.unit === vehicle.unit);
+    return '<tr data-vehicle-row="' + esc(vehicle.id) + '">' + (kp ? '<td>' + esc(vehicle.unit) + '</td>' : '') +
+      '<th scope="row"><button type="button" data-open-vehicle="' + esc(vehicle.id) +
+      '" aria-label="' + esc('Details zu Fahrzeug ' + vehicle.inventory) + '">' + esc(vehicle.inventory) + '</button></th>' +
+      vehicleColumns.slice(1).map(([key]) => vehicleDetail('td', vehicle, key, people)).join('') +
+      '<td>' + reportTime(vehicle.updatedAt) + '</td></tr>';
+  }).join('');
+  return '<h2>Mittelübersicht Fz</h2>' +
     '<div class="table-scroll" tabindex="0" aria-label="Fahrzeugtabelle"><table class="fleet-table"><thead><tr>' +
     (kp ? '<th scope="col">Zug</th>' : '') +
-    '<th scope="col">Nr.</th><th scope="col">Kommentare</th></tr></thead><tbody>' + rows +
+    vehicleColumns.map(([, label]) => '<th scope="col">' + label + '</th>').join('') +
+    '<th scope="col">Zuletzt bearbeitet</th>' +
+    '</tr></thead><tbody>' + rows +
     '</tbody></table></div><dialog id="vehicle-dialog" aria-labelledby="vehicle-title"></dialog>';
 }
 
@@ -327,10 +683,21 @@ function featureRequests(admin = false) {
 }
 
 function config() {
-  return '<h2>Konfiguration</h2><p>Diese Auswahllisten gelten für dein Konto. Ein Wert pro Zeile.</p>' +
+  const kp = view === 'kp';
+  const visible = visibleStatusChapters(kp);
+  const statusSettings = view === 'admin' ? '' :
+    '<fieldset class="status-settings"><legend>Sichtbare Abschnitte der Statusübersicht</legend>' +
+    statusChapterOptions(kp).map(([key, label]) =>
+      '<label><input type="checkbox" name="statusChapter" value="' + key + '"' +
+      (visible.includes(key) ? ' checked' : '') + '>' + label + '</label>').join('') + '</fieldset>';
+  return '<h2>Konfiguration</h2><p>Die Einstellungen gelten für dein Konto. Gib für Auswahllisten einen Wert pro Zeile ein.</p>' +
     '<form class="form" data-config><label>Stao-Auswahlliste<textarea name="locations" rows="5" required>' +
     esc(preferences().locations.join('\n')) + '</textarea></label><label>To-do-Zuweisungen<textarea name="assignees" rows="6">' +
-    esc(preferences().assignees.join('\n')) + '</textarea></label><button class="primary">Listen speichern</button></form>';
+    esc(preferences().assignees.join('\n')) + '</textarea></label>' +
+    '<label>Warnschwelle für Tank, Munition und Material (%)<input type="number" name="vehicleWarningThreshold"' +
+    ' min="0" max="100" step="1" required value="' + vehicleWarningThreshold() + '" aria-describedby="vehicle-warning-help"></label>' +
+    '<small id="vehicle-warning-help">Werte bis und mit dieser Schwelle werden rot markiert.</small>' +
+    statusSettings + '<button class="primary">Einstellungen speichern</button></form>';
 }
 
 function minutes(time) {
@@ -356,8 +723,9 @@ function visibleEntry(entry, kp) {
 
 function projectFields(entry) {
   const allowedUnits = view === 'kp' ? units : [previewUnit];
-  const responsible = entry?.responsibleUnit || (view === 'kp' ? 'Kdo Z' : previewUnit);
+  const responsible = entry?.responsibleUnit || editUnit();
   return '<label>Verantwortlicher Zug<select name="responsibleUnit" required>' +
+    (view === 'kp' ? '<option value="">Zug auswählen</option>' : '') +
     options(allowedUnits, responsible) + '</select></label>';
 }
 
@@ -380,8 +748,8 @@ function entryForm(entry, block, kind, date) {
 }
 
 function canEditEntry(entry) {
-  return view === 'kp' ? entry.block === 'Rahmenprogramm' || entry.block === 'Allgemein' || entry.unit === 'Kdo Z' :
-    view === 'zug' && entry.block === 'Züge' && entry.unit === previewUnit;
+  return view === 'kp' ? entry.block === 'Rahmenprogramm' || entry.block === 'Allgemein' :
+    view === 'zug' && entry.block === 'Züge' && entry.unit === editUnit();
 }
 
 function openEntryDialog(entry, block, kind = entry?.kind || 'zeitblock', date = entry ? entry.date || data.matrixBaseDate : visibleMatrixDate()) {
@@ -413,7 +781,7 @@ function matrixDay(kp, date) {
   return '<section class="timeline matrix-day" data-day="' + esc(date) + '" data-start="0" data-span="1440">' +
     '<h3 class="matrix-day-title"><time datetime="' + esc(date) + '">' + esc(dayLabel) + '</time></h3>' +
     '<div class="hours">' + dayHours + '</div>' + matrixBlocks.map((block, index) => {
-      const canAdd = block === 'Züge' || kp;
+      const canAdd = canEditEntry({block, unit: editUnit()});
       const rows = entries.filter(entry => entry.block === block).sort((a, b) => a.start.localeCompare(b.start));
       const tracks = rows.map(entry => {
         const left = minutes(entry.start) / 1440 * 100;
@@ -519,29 +887,86 @@ content.addEventListener('lostpointercapture', finishMatrixDrag);
 
 
 
-const mapKinds = {room: {label:'Kursraum', minimum:1, type:'Point'}, access:{label:'Fussweg', minimum:2, type:'LineString'}, area:{label:'Kursareal', minimum:3, type:'Polygon'}};
-const sharedMapLayer = 'Kp gemeinsam';
-const layerColors = {'Kp gemeinsam':'#8b5721','Kdo Z':'#315f79',Ambos:'#117969',Bivio:'#78509c',Canale:'#a24271',Referenz:'#505a62'};
-const mapReference = {title:'Öffentlicher Referenzpunkt Bern',layer:'Referenz',kind:'room',feature:{geometry:{type:'Point',coordinates:[7.4391,46.9486]}}};
+const mapKinds = {room: {label:'Punkt', minimum:1, type:'Point'}, access:{label:'Linie', minimum:2, type:'LineString'}, area:{label:'Fläche', minimum:3, type:'Polygon'}};
+const mapSymbols = {
+  'observation-post': {kind:'room', label:'Beobachtungsposten',
+    mark:'<path d="M18 5 32 28H4Z" fill="white"/>'},
+  'friendly-recon': {kind:'room', label:'Eigene Aufklärungsformation',
+    mark:'<rect x="3" y="8" width="30" height="19" fill="#d1ecff" stroke="#154e9d"/><path d="M3 27 33 8" stroke="#154e9d"/>'},
+  'reference-point': {kind:'room', label:'Fixpunkt',
+    mark:'<rect x="8" y="7" width="20" height="20" fill="white"/><circle cx="18" cy="17" r="3" fill="currentColor"/>'},
+  'obstacle-line': {kind:'access', label:'Hindernislinie',
+    mark:'<path d="m3 20 5-8 5 8 5-8 5 8 5-8 5 8"/>'}
+};
+const layerColors = {GRID:'#171717', General:'#171717', BLEM:'#871b29', RED:'#b92032', myRED:'#d93645',
+  BLUE:'#154e9d', myBlue:'#286fc4'};
+const companyLayers = ['RED', 'BLUE'];
+const mapReference = {title:'Öffentlicher Referenzpunkt Bern',layer:'GRID',kind:'room',feature:{geometry:{type:'Point',coordinates:[7.4391,46.9486]}}};
 let adminMap, mapOverlay, mapDraft, mapHandles, mapCamera;
 let geometryEdit;
 let mapBusy = false;
 let mapLoadStatus = '';
 const visibleLayerPreferences = new Map();
+const drawingLayerPreferences = new Map();
 const serverMode = document.documentElement.hasAttribute('data-server');
 
-function mapWriteLayer() {
-  return view === 'kp' ? sharedMapLayer : view === 'zug' ? previewUnit : '';
+function writableMapLayers() {
+  if (view === 'kp') return ['General'];
+  const unit = editUnit();
+  return unit ? ['myRED:' + unit, 'myBlue:' + unit] : [];
+}
+
+function activeMapLayer() {
+  const layers = writableMapLayers();
+  const selected = drawingLayerPreferences.get(accountKey());
+  return layers.includes(selected) ? selected : layers[0];
 }
 
 function mapLayers() {
-  return ['Referenz', sharedMapLayer, ...(view === 'kp' ? units : [previewUnit])];
+  return Object.keys(layerColors).filter(layer => view === 'kp' ? !layer.startsWith('my') : !companyLayers.includes(layer));
+}
+
+function mapObjectLayer(object) {
+  const layer = object.layer;
+  if (!layer || layer === 'Kp gemeinsam') return 'General';
+  if (layer === 'Referenz') return 'GRID';
+  if (units.includes(layer)) return 'myRED:' + layer;
+  return layer;
+}
+
+function mapLayerLabel(layer) {
+  const [name, unit] = layer.split(':');
+  return unit ? name + ' · ' + unit : name;
+}
+
+function mapLayerMark(layer) {
+  return '<span class="map-layer-name" style="--layer-color:' + layerColors[layer] + '">' + esc(layer) + '</span>';
+}
+
+function validMapSymbol(kind, symbol) {
+  return Object.hasOwn(mapSymbols, symbol) && mapSymbols[symbol].kind === kind;
+}
+
+function mapSymbolIcon(symbol, color = '#171717') {
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 34" width="36" height="34"' +
+    ' style="color:' + color + '" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"' +
+    ' fill="none" aria-hidden="true">' + mapSymbols[symbol].mark + '</svg>';
+}
+
+function mapSymbolOptions(kind) {
+  return '<option value="">Ohne Signatur</option>' + Object.entries(mapSymbols)
+    .filter(([, symbol]) => symbol.kind === kind)
+    .map(([key, {label}]) => '<option value="' + key + '">' + label + '</option>').join('');
 }
 
 function visibleMapObjects() {
+  const writable = writableMapLayers();
   return data.adminMapObjects.filter(object => {
-    const layer = object.layer || sharedMapLayer;
-    return mapLayers().includes(layer) && (view === 'kp' || !object.audience || ['Alle Züge',previewUnit].includes(object.audience));
+    if (view !== 'kp' && object.audience && !['Alle Züge', previewUnit].includes(object.audience)) return false;
+    const source = mapObjectLayer(object);
+    if (['GRID', 'General', 'BLEM'].includes(source) || writable.includes(source)) return true;
+    const [layer, unit] = source.split(':');
+    return view === 'kp' && ['myRED', 'myBlue'].includes(layer) && units.includes(unit);
   });
 }
 
@@ -549,36 +974,100 @@ function layerIsVisible(layer) {
   return visibleLayerPreferences.get(accountKey())?.[layer] !== false;
 }
 
-function mapPage() {
-  const form = mapWriteLayer() ? '<form class="inline form map-controls" data-map-draw>' +
-    '<label>Bezeichnung<input name="title" required maxlength="100"></label>' +
-    '<label>Objekt<select name="kind">' + Object.entries(mapKinds).map(([kind, value]) =>
-      '<option value="' + kind + '">' + esc(value.label) + '</option>').join('') + '</select></label>' +
-    '<button class="primary">Zeichnen</button></form>' : '';
-  const layers = mapLayers().map(layer => '<label><input type="checkbox" data-map-layer="' + esc(layer) + '"' +
-    (layerIsVisible(layer) ? ' checked' : '') + '> ' + esc(layer) +
-    (layer !== mapWriteLayer() ? ' <span class="muted">(nur lesen)</span>' : '') + '</label>').join('');
-  const rows = visibleMapObjects().map(object => {
-    const layer = object.layer || sharedMapLayer;
+function visibleMapEntries() {
+  const writable = writableMapLayers();
+  const entries = [];
+  for (const object of visibleMapObjects()) {
+    const source = mapObjectLayer(object);
+    const [layer, unit] = source.split(':');
+    if (view === 'kp' && unit) {
+      const aggregate = layer === 'myRED' ? 'RED' : 'BLUE';
+      if (layerIsVisible(aggregate)) entries.push({object, layer:aggregate, unit, editable:false});
+    }
+    const editable = writable.includes(source);
+    if ((!unit || editable) && layerIsVisible(layer)) entries.push({object, layer, unit, editable});
+  }
+  return entries;
+}
+
+function mapRecordList() {
+  const rows = visibleMapEntries().map(({object, layer, unit, editable}) => {
+    const symbol = object.feature.properties?.symbol;
+    const type = validMapSymbol(object.kind, symbol) ? mapSymbols[symbol].label : mapKinds[object.kind]?.label;
     return '<li><div><strong>' + esc(object.title) + '</strong><br><span class="muted">' +
-      esc(mapKinds[object.kind]?.label + ' · ' + layer) + '</span></div><div class="map-row-actions">' +
+      esc(type + ' · ') + mapLayerMark(layer) + (unit ? ' · ' + esc(unit) : '') +
+      '</span></div><div class="map-row-actions">' +
       '<button class="secondary" type="button" data-map-focus="' + esc(object.id) + '">Anzeigen</button>' +
-      (layer === mapWriteLayer() ? '<button class="secondary" type="button" data-map-modify="' + esc(object.id) +
+      (editable ? '<button class="secondary" type="button" data-map-modify="' + esc(object.id) +
       '">Form bearbeiten</button><button class="secondary" type="button" data-map-remove="' + esc(object.id) +
       '">Entfernen</button>' : '') + '</div></li>';
   }).join('');
-  return '<h2>Lagekarte</h2><fieldset class="map-layers"><legend>Layer anzeigen</legend>' + layers + '</fieldset>' + form +
-    '<div class="map-operation" data-map-operation hidden><p data-map-instruction></p>' +
+  return rows ? '<ul class="map-records">' + rows + '</ul>' : '<p>Keine Einträge auf den sichtbaren Layern.</p>';
+}
+
+function mapPage() {
+  const writable = writableMapLayers();
+  const active = activeMapLayer();
+  const target = writable.length ? '<div class="form map-target"><label>Aktiver Zeichenlayer' +
+    '<select data-map-active-layer>' + writable.map(layer =>
+      '<option value="' + esc(layer) + '"' + (layer === active ? ' selected' : '') + '>' +
+      esc(mapLayerLabel(layer)) + '</option>').join('') + '</select></label></div>' : '';
+  const form = writable.length ? '<form class="inline form map-controls" data-map-draw>' +
+    '<label>Bezeichnung<input name="title" required maxlength="100"></label>' +
+    '<label>Objekt<select name="kind" data-map-kind>' + Object.entries(mapKinds).map(([kind, value]) =>
+      '<option value="' + kind + '">' + esc(value.label) + '</option>').join('') + '</select></label>' +
+    '<label class="map-symbol-field">Signatur<select name="symbol" data-map-symbol>' +
+    mapSymbolOptions('room') + '</select></label><span class="map-symbol-preview" data-map-symbol-preview></span>' +
+    '<button class="primary">Zeichnen</button></form>' : '';
+  const layers = mapLayers().map(layer => '<label><input type="checkbox" data-map-layer="' + layer + '"' +
+    (layerIsVisible(layer) ? ' checked' : '') + '> ' + mapLayerMark(layer) +
+    (writable.some(source => source.split(':')[0] === layer) ? ' <span class="muted">(RW)</span>' :
+      ' <span class="muted">(RO)</span>') + '</label>').join('');
+  return '<h2>Lagekarte</h2><fieldset class="map-layers"><legend>Sichtbare Layer</legend>' + layers + '</fieldset>' +
+    target + form + '<div class="map-operation" data-map-operation hidden>' +
+    '<p>Layer dieses Objekts · <strong data-map-draft-layer></strong></p><p data-map-instruction></p>' +
     '<div class="map-row-actions"><button type="button" class="primary" data-map-finish>Speichern</button>' +
     '<button type="button" class="secondary" data-map-undo>Letzten Punkt entfernen</button>' +
     '<button type="button" class="secondary" data-map-cancel>Abbrechen</button></div></div>' +
     '<div id="geo-map" tabindex="0" aria-label="Karte für Ausbildung und Verwaltung"></div><h3 class="map-list-heading">Karteneinträge</h3>' +
     (mapLoadStatus ? '<p role="status">' + esc(mapLoadStatus) + '</p>' : '') +
-    (rows ? '<ul class="map-records">' + rows + '</ul>' : '<p>Keine Einträge vorhanden.</p>');
+    '<div data-map-records>' + mapRecordList() + '</div>';
 }
 
-function leafletGeometry(type, points, style) {
+function obstacleLinePoints(points) {
+  const wave = [points[0]];
+  const maxSteps = Math.max(2, Math.min(100, Math.floor(6000 / points.length)));
+  for (let index = 1; index < points.length; index++) {
+    const start = adminMap.project(points[index - 1]);
+    const end = adminMap.project(points[index]);
+    const dx = end.x - start.x;
+    const dy = end.y - start.y;
+    const length = Math.hypot(dx, dy);
+    if (length >= 6) {
+      const steps = Math.max(2, Math.min(maxSteps, Math.round(length / 8)));
+      const height = Math.min(4, length / 6);
+      for (let step = 1; step < steps; step++) {
+        const offset = (step % 2 ? 1 : -1) * height / length;
+        wave.push(adminMap.unproject([
+          start.x + dx * step / steps - dy * offset, start.y + dy * step / steps + dx * offset
+        ]));
+      }
+    }
+    wave.push(points[index]);
+  }
+  return wave;
+}
+
+function leafletGeometry(type, points, style, symbol) {
+  if (type === 'Point' && validMapSymbol('room', symbol)) {
+    const icon = L.divIcon({className:'map-signature-icon', iconSize:[36,34], iconAnchor:[18,17],
+      tooltipAnchor:[0,-12], html:mapSymbolIcon(symbol, style.color)});
+    return L.marker(points[0], {icon, interactive:false});
+  }
   if (type === 'Point') return L.circleMarker(points[0], {...style, radius:7});
+  if (type === 'LineString' && symbol === 'obstacle-line') {
+    return L.polyline(obstacleLinePoints(points), style);
+  }
   return type === 'LineString' ? L.polyline(points, style) : L.polygon(points, style);
 }
 
@@ -588,17 +1077,25 @@ function objectPoints(geometry) {
   return coordinates.map(([lng,lat]) => [lat,lng]);
 }
 
+function labelMapShape(shape, title, permanent = true) {
+  const text = document.createElement('span');
+  text.textContent = title;
+  return shape.bindTooltip(text, {permanent, direction:'top', offset:[0,-6], className:'map-object-label'});
+}
+
 function refreshMap() {
   if (!mapOverlay) return;
-  mapOverlay.clearLayers();
-  for (const object of [mapReference,...visibleMapObjects()]) {
-    const layer = object.layer || sharedMapLayer;
-    if (!layerIsVisible(layer)) continue;
+  for (const group of mapOverlay.values()) group.clearLayers();
+  const entries = visibleMapEntries();
+  if (layerIsVisible('GRID')) entries.unshift({object:mapReference, layer:'GRID'});
+  const drawn = new Set();
+  for (const {object, layer} of entries) {
+    if (drawn.has(object)) continue;
+    drawn.add(object);
     const geometry = object.feature.geometry;
-    const shape = leafletGeometry(geometry.type, objectPoints(geometry), {color:layerColors[layer],weight:3,fillOpacity:.22});
-    const text = document.createElement('span');
-    text.textContent = object.title;
-    shape.bindTooltip(text).addTo(mapOverlay);
+    const shape = leafletGeometry(geometry.type, objectPoints(geometry), {color:layerColors[layer],weight:3,fillOpacity:.22},
+      object.feature.properties?.symbol);
+    labelMapShape(shape, object.title, object !== mapReference).addTo(mapOverlay.get(layer));
   }
 }
 
@@ -612,7 +1109,7 @@ function mountAdminMap() {
   adminMap = L.map(host,{scrollWheelZoom:false}).setView(mapCamera?.center || [46.949,7.442],mapCamera?.zoom ?? 14);
   L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg',
     {attribution:'© <a href="https://www.swisstopo.admin.ch/">swisstopo</a>',maxZoom:20}).addTo(adminMap);
-  mapOverlay=L.layerGroup().addTo(adminMap);
+  mapOverlay=new Map(mapLayers().map(layer => [layer, L.layerGroup().addTo(adminMap)]));
   mapDraft=L.layerGroup().addTo(adminMap);
   mapHandles=L.layerGroup().addTo(adminMap);
   adminMap.on('click', event => {
@@ -621,6 +1118,10 @@ function mountAdminMap() {
     if (geometryEdit.kind === 'room') geometryEdit.points = [point];
     else geometryEdit.points.push(point);
     refreshDraft(true);
+  });
+  adminMap.on('zoomend', () => {
+    refreshMap();
+    if (geometryEdit) refreshDraft(false);
   });
   refreshMap();
 }
@@ -638,7 +1139,11 @@ function refreshDraft(handles) {
   mapDraft.clearLayers();
   if (edit.points.length) {
     const previewType=type==='Polygon' && edit.points.length<3?'LineString':type;
-    leafletGeometry(previewType,edit.points,{color:'#bc5824',dashArray:'5 4',fillOpacity:.25}).addTo(mapDraft);
+    const shape = leafletGeometry(previewType, edit.points, {
+      color:layerColors[edit.layer.split(':')[0]], dashArray:'5 4', fillOpacity:.25
+    }, edit.symbol);
+    if (!edit.id) labelMapShape(shape, edit.title);
+    shape.addTo(mapDraft);
   }
   if (!handles) return;
   mapHandles.clearLayers();
@@ -658,6 +1163,7 @@ function beginMapEdit(record) {
   geometryEdit=record;
   const panel=content.querySelector('[data-map-operation]');
   panel.hidden=false;
+  panel.querySelector('[data-map-draft-layer]').textContent = mapLayerLabel(record.layer);
   panel.querySelector('[data-map-instruction]').textContent=record.id
     ? 'Ziehe die Punkte an die richtige Stelle und speichere die Form.'
     : 'Setze die Punkte auf der Karte. Du kannst sie vor dem Speichern verschieben.';
@@ -674,10 +1180,12 @@ function cancelMapOperation() {
 }
 
 function drawMapObject(read) {
-  if (!mapWriteLayer() || !adminMap || mapBusy) return;
-  const title=read('title'), kind=read('kind');
-  if (!title || title.length>100 || !Object.hasOwn(mapKinds,kind)) return;
-  beginMapEdit({title,kind,layer:mapWriteLayer(),points:[]});
+  if (!adminMap || mapBusy) return;
+  const title=read('title'), kind=read('kind'), layer=activeMapLayer();
+  if (!layer || !title || title.length>100 || !Object.hasOwn(mapKinds,kind)) return;
+  const symbol = read('symbol');
+  if (symbol && !validMapSymbol(kind, symbol)) return;
+  beginMapEdit({title,kind,layer,symbol,points:[]});
 }
 
 function focusMapObject(id) {
@@ -689,9 +1197,11 @@ function focusMapObject(id) {
 function startMapModify(id) {
   if (!adminMap || mapBusy) return;
   const object=visibleMapObjects().find(record=>record.id===id);
-  if (!object || (object.layer || sharedMapLayer)!==mapWriteLayer()) return;
+  if (!object) return;
+  const layer = mapObjectLayer(object);
+  if (!writableMapLayers().includes(layer)) return;
   focusMapObject(id);
-  beginMapEdit({...object,layer:mapWriteLayer(),points:objectPoints(object.feature.geometry)});
+  beginMapEdit({...object,layer,symbol:object.feature.properties?.symbol,points:objectPoints(object.feature.geometry)});
 }
 
 async function mapRequest(method, payload) {
@@ -724,7 +1234,7 @@ async function changeMapObject(method, record) {
 
 function saveMapDraft() {
   const edit=geometryEdit;
-  if (!edit || edit.layer!==mapWriteLayer()) return;
+  if (!edit || !writableMapLayers().includes(edit.layer)) return;
   const {type,minimum}=mapKinds[edit.kind];
   if (new Set(edit.points.map(point=>point.join(','))).size<minimum) {
     content.querySelector('[data-map-instruction]').textContent='Setze mindestens '+minimum+' unterschiedliche Punkte.';
@@ -732,8 +1242,9 @@ function saveMapDraft() {
   }
   const vertices=edit.points.map(([lat,lng])=>[lng,lat]);
   const coordinates=type==='Point'?vertices[0]:type==='Polygon'?[[...vertices,vertices[0]]]:vertices;
-  const {id,title,kind,layer,audience}=edit;
-  changeMapObject(id?'PUT':'POST',{id,title,kind,layer,audience,feature:{type:'Feature',properties:{},geometry:{type,coordinates}}});
+  const {id,title,kind,layer,audience,symbol}=edit;
+  const properties = validMapSymbol(kind, symbol) ? {symbol} : {};
+  changeMapObject(id?'PUT':'POST',{id,title,kind,layer,audience,feature:{type:'Feature',properties,geometry:{type,coordinates}}});
 }
 
 async function openServerMap() {
@@ -797,14 +1308,14 @@ function render() {
   };
   content.innerHTML = '<h1>' + (kp ? 'Kompanieübersicht' : esc(previewUnit)) + '</h1><p>' +
     (kp ? 'Kp-Kommandant' : 'Zugführer · Eigener Arbeitsbereich') +
-    '</p><nav aria-label="Menü">' + menu + '</nav>' + (kp && section === 'status' ? unitUpdates() : '') +
-    '<div id="detail">' + pages[section]() + '</div>';
+    '</p><nav aria-label="Menü">' + menu + '</nav><div id="detail">' + pages[section]() + '</div>';
   if (section === 'map') mountAdminMap();
 }
 
 viewButtons.forEach(button => button.addEventListener('click', () => {
   view = button.dataset.view;
   personEditing = '';
+  networkEditing = '';
   if (button.dataset.previewUnit) previewUnit = button.dataset.previewUnit;
   notice.textContent = '';
   render();
@@ -813,8 +1324,13 @@ viewButtons.forEach(button => button.addEventListener('click', () => {
 
 
 content.addEventListener('input', event => {
-  if (!event.target.hasAttribute('data-zoom')) return;
-  zoom = Number(event.target.value);
+  const field = event.target;
+  if (field.hasAttribute('data-vehicle-level')) {
+    updateVehicleLevel(field);
+    return;
+  }
+  if (!field.hasAttribute('data-zoom')) return;
+  zoom = Number(field.value);
   const days = content.querySelector('.matrix-days');
   const viewport = days.parentElement;
   const day = days.firstElementChild;
@@ -826,6 +1342,10 @@ content.addEventListener('input', event => {
 });
 
 content.addEventListener('click', event => {
+  if (event.target.matches('[data-vehicle-level][data-level-unset]')) {
+    updateVehicleLevel(event.target);
+    return;
+  }
   const button = event.target.closest('button');
   if (!button) {
     const row=event.target.closest('[data-vehicle-row]');
@@ -834,10 +1354,20 @@ content.addEventListener('click', event => {
   }
   if (button.dataset.section) {
     section = button.dataset.section;
+    networkEditing = '';
     notice.textContent = '';
     render();
     content.querySelector('[data-section="' + section + '"]').focus();
     if (section==='map') openServerMap();
+  } else if (button.dataset.editNetwork) {
+    networkEditing = button.dataset.editNetwork;
+    refreshConnections();
+    content.querySelector('[data-network] input').focus();
+  } else if (button.hasAttribute('data-cancel-network')) {
+    const previous = networkEditing;
+    networkEditing = '';
+    refreshConnections();
+    [...content.querySelectorAll('[data-edit-network]')].find(element => element.dataset.editNetwork === previous)?.focus();
   } else if (button.dataset.openVehicle) {
     openVehicle(button.dataset.openVehicle);
   } else if (button.hasAttribute('data-close-vehicle')) {
@@ -856,7 +1386,8 @@ content.addEventListener('click', event => {
     startMapModify(button.dataset.mapModify);
   } else if (button.dataset.mapRemove) {
     const record=visibleMapObjects().find(item=>item.id===button.dataset.mapRemove);
-    if (record && (record.layer || sharedMapLayer)===mapWriteLayer() && globalThis.confirm('Karteneintrag entfernen?')) changeMapObject('DELETE',{id:record.id});
+    if (record && writableMapLayers().includes(mapObjectLayer(record)) &&
+        globalThis.confirm('Karteneintrag entfernen?')) changeMapObject('DELETE',{id:record.id});
   } else if (button.hasAttribute('data-close-entry')) {
     button.closest('dialog').close();
   } else if (button.dataset.openEntry) {
@@ -870,11 +1401,11 @@ content.addEventListener('click', event => {
   } else if (button.dataset.sortPerson) {
     const key = button.dataset.sortPerson;
     personSort = {key, direction: personSort.key === key ? -personSort.direction : 1};
-    render();
+    refreshPersonStatus();
     content.querySelector('[data-sort-person="' + key + '"]').focus();
   } else if (button.dataset.editPerson) {
     personEditing = button.dataset.editPerson;
-    render();
+    refreshPersonStatus();
     content.querySelector('[data-person] input').focus();
   } else if (button.dataset.task && (view === 'kp' || view === 'zug')) {
     const task = data.todos.find(candidate => candidate.id === button.dataset.task);
@@ -891,10 +1422,35 @@ content.addEventListener('click', event => {
 
 content.addEventListener('change', event => {
   const field = event.target;
+  if (field.hasAttribute('data-status-unit') && view === 'kp' && units.includes(field.value)) {
+    statusUnit = field.value;
+    networkEditing = '';
+    notice.textContent = '';
+    render();
+    content.querySelector('[data-status-unit]').focus();
+    return;
+  }
   if (field.hasAttribute('data-map-layer')) {
     const key=accountKey();
     visibleLayerPreferences.set(key,{...visibleLayerPreferences.get(key),[field.dataset.mapLayer]:field.checked});
+    content.querySelector('[data-map-records]').innerHTML = mapRecordList();
     refreshMap();
+    return;
+  }
+  if (field.hasAttribute('data-map-active-layer')) {
+    if (writableMapLayers().includes(field.value)) drawingLayerPreferences.set(accountKey(), field.value);
+    return;
+  }
+  if (field.hasAttribute('data-map-kind') || field.hasAttribute('data-map-symbol')) {
+    const form = field.form;
+    const kind = form.querySelector('[data-map-kind]').value;
+    const selector = form.querySelector('[data-map-symbol]');
+    if (field !== selector) {
+      selector.innerHTML = mapSymbolOptions(kind);
+      selector.disabled = !Object.values(mapSymbols).some(symbol => symbol.kind === kind);
+    }
+    const symbol = selector.value;
+    form.querySelector('[data-map-symbol-preview]').innerHTML = validMapSymbol(kind, symbol) ? mapSymbolIcon(symbol) : '';
     return;
   }
   if (field.hasAttribute('data-matrix-date')) {
@@ -918,6 +1474,74 @@ content.addEventListener('submit', event => {
   const form = event.target;
   const fields = new FormData(form);
   const read = name => String(fields.get(name) ?? '').trim();
+
+  if (form.dataset.reportText || form.dataset.reportCounts || form.hasAttribute('data-network')) {
+    const unit = selectedStatusUnit();
+    if (unit !== editUnit()) return;
+    if (form.hasAttribute('data-network')) {
+      const name = read('name');
+      const quality = read('quality');
+      if (!name || !connectionQualities.includes(quality)) {
+        notice.textContent = 'Gib den Namen des Funknetzes und seine Qualität ein.';
+        return;
+      }
+      const networks = statusReport(unit).networks ?? [];
+      const existing = networks.find(network => network.id === networkEditing);
+      if (networkEditing && !existing) return;
+      networkEditing = '';
+      if (existing?.name === name && existing.quality === quality) {
+        notice.textContent = 'Das Funknetz ist unverändert.';
+        refreshConnections();
+        content.querySelector('[data-network] input').focus();
+        return;
+      }
+      const updatedAt = new Date().toISOString();
+      const network = {id: existing?.id ?? crypto.randomUUID(), name, quality, updatedAt};
+      const updated = existing ? networks.map(entry => entry.id === network.id ? network : entry) : [...networks, network];
+      saveStatusReport(unit, {networks: updated}, 'Funknetz gespeichert.', updatedAt);
+      refreshConnections();
+      content.querySelector('[data-network] input').focus();
+      return;
+    }
+    const chapter = form.dataset.reportText || form.dataset.reportCounts;
+    const values = {};
+    if (form.dataset.reportText) {
+      if (!['stand', 'mbg', 'contacts', 'notes'].includes(chapter)) return;
+      for (const [key, , type] of reportTextFields(chapter, unit)) {
+        const value = read(key);
+        if (value && Array.isArray(type) && !type.includes(value)) return;
+        values[key] = value;
+      }
+    } else {
+      if (!Object.hasOwn(reportTables, chapter)) return;
+      for (const group of reportTables[chapter]) {
+        for (const row of group.rows) {
+          for (const column of group.columns) {
+            if (group.supplies && column === 'Verfügbar') continue;
+            const key = reportCountKey(group, row, column);
+            const raw = read(key);
+            if (!raw) continue;
+            const value = Number(raw);
+            if (!Number.isFinite(value) || value < 0 || (!group.supplies && !Number.isSafeInteger(value))) {
+              notice.textContent = 'Gib gültige, nichtnegative Bestandswerte ein.';
+              return;
+            }
+            values[key] = value;
+          }
+          const stock = reportCount(values, group, row, group.supplies ? 'Total' : 'Bestand');
+          const available = reportCount(values, group, row, 'Verfügbar');
+          if (stock !== undefined && available !== undefined && (available < 0 || available > stock)) {
+            notice.textContent = 'Prüfe den Bestand bei ' + row + '. Der verfügbare Wert muss zwischen null und dem Bestand liegen.';
+            return;
+          }
+        }
+      }
+    }
+    saveStatusReport(unit, {[chapter]: values}, 'Statusmeldung gespeichert.');
+    const report = statusReport(unit);
+    form.outerHTML = form.dataset.reportText ? reportText(chapter, unit, report, true) : reportCounts(chapter, report, true);
+    return;
+  }
 
   if (form.hasAttribute('data-map-draw')) {
     drawMapObject(read);
@@ -944,18 +1568,26 @@ content.addEventListener('submit', event => {
     return;
   }
   if (form.hasAttribute('data-vehicle')) {
-    const unit = form.dataset.unit;
-    if (!unit || unit !== editUnit()) return;
-    const fields = {inventory: read('inventory'), comment: read('comment')};
-    if (!fields.inventory || !form.dataset.vehicle) return;
-    if (form.dataset.vehicle) {
-      const vehicle = data.vehicles.find(candidate => candidate.id === form.dataset.vehicle && candidate.unit === unit);
-      if (!vehicle) return;
-      Object.assign(vehicle, fields);
-    } else {
-      data.vehicles.push({id: crypto.randomUUID(), unit, ...fields});
+    const vehicle = data.vehicles.find(candidate => candidate.id === form.dataset.vehicle && candidate.unit === editUnit());
+    if (!vehicle || !read('inventory')) return;
+    const updates = {inventory: read('inventory'), comment: read('comment')};
+    for (const key of vehicleLevelKeys) {
+      if (form.elements.namedItem(key).hasAttribute('data-level-unset')) continue;
+      const percent = vehiclePercent(read(key));
+      if (percent === null) return;
+      updates[key] = percent;
     }
-    save('Fahrzeug gespeichert.', unit);
+    for (const key of vehicleCrewKeys) {
+      if (!fields.has(key)) continue;
+      const id = read(key);
+      if (id && !data.people.some(person => person.unit === vehicle.unit && person.id === id)) return;
+      updates[key] = id;
+    }
+    const changed = Object.entries(updates).some(([key, value]) => (vehicle[key] ?? '') !== value);
+    if (changed) {
+      Object.assign(vehicle, updates, {updatedAt: new Date().toISOString()});
+    }
+    save(changed ? 'Fahrzeug gespeichert.' : 'Das Fahrzeug ist unverändert.', changed ? vehicle.unit : undefined);
     return;
   }
   if (form.hasAttribute('data-config') && view !== 'login') {
@@ -965,8 +1597,15 @@ content.addEventListener('submit', event => {
       notice.textContent = 'Mindestens ein Stao-Wert ist erforderlich.';
       return;
     }
-    data.preferences[accountKey()] = {locations, assignees: lines('assignees')};
-    save('Auswahllisten gespeichert.');
+    const threshold = read('vehicleWarningThreshold');
+    if (!/^\d{1,3}$/.test(threshold) || Number(threshold) > 100) return;
+    const settings = {...preferences(), locations, assignees: lines('assignees'), vehicleWarningThreshold: Number(threshold)};
+    if (view !== 'admin') {
+      const selected = new Set(fields.getAll('statusChapter'));
+      settings.visibleStatusChapters = statusChapterOptions(view === 'kp').map(([key]) => key).filter(key => selected.has(key));
+    }
+    data.preferences[accountKey()] = settings;
+    save('Einstellungen gespeichert.');
   } else if (form.hasAttribute('data-todo') && (view === 'kp' || view === 'zug')) {
     if (!read('title')) {
       notice.textContent = 'Bitte eine Aufgabe eingeben.';
@@ -979,11 +1618,13 @@ content.addEventListener('submit', event => {
     if (!person || person.unit !== editUnit()) return;
     Object.assign(person, {rank: read('rank'), name: read('name'), role: read('role'), location: read('location'), comment: read('comment')});
     personEditing = '';
-    save('Personenstatus gespeichert.', person.unit);
+    save('Personenstatus gespeichert.', person.unit, false);
+    refreshPersonStatus();
+    refreshStatusOverview();
   } else if (form.hasAttribute('data-entry')) {
     const block = form.dataset.block;
     const existing = data.entries.find(candidate => candidate.id === form.dataset.entry);
-    const unit = block === 'Züge' ? (view === 'kp' ? 'Kdo Z' : previewUnit) : '';
+    const unit = block === 'Züge' ? editUnit() : '';
     const entry = existing || {block, unit};
     if (!canEditEntry(entry)) return;
     const end = read('end');
