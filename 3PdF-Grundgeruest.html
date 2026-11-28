@@ -154,6 +154,16 @@ html[data-server] .views{display:none}.session-bar{width:min(1100px,calc(100% - 
 .status-light[data-light=green]{color:#07603f}.status-light[data-light=yellow]{color:#825200}
 .status-light[data-light=red]{color:#a02626}.status-light[data-light=unset]{color:var(--muted)}
 .connection-editor{margin-block:1rem}
+
+.task-list li.task-done{background:#e2e5e4;color:#626b68;border-color:#c3cac7}
+.task-done strong{text-decoration:line-through}.task-done .priority{background:#c6cdca;color:#58605d}
+.task-done .muted{color:#626b68}.task-actions{display:flex;gap:.4rem;flex-wrap:wrap}
+.task-filters{border-bottom:1px solid var(--line);margin-bottom:1rem}
+
+.stale-warning{display:inline-block;background:#fff0b8;color:#694500;border:1px solid #d9ad37;border-radius:.4rem;padding:.25rem .5rem}
+.person-filters,.training-controls{max-width:none}.training-check{width:1.4rem;height:1.4rem;accent-color:var(--accent)}
+.lesson-cell{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}.custom-row{margin-top:.6rem}
+.status-counts input[readonly]{background:#eef2f0;font-weight:700}.vote-controls{display:flex;align-items:center;gap:.75rem;margin-top:.6rem}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
 </head>
@@ -240,7 +250,7 @@ const missionResources = [
 const initialLessons = ['Stgw 1', 'Stgw 2', 'Stgw 3', 'Stgw 4', 'Stgw 5']
   .map((title, index) => ({id:String(index), title, active:true}));
 const defaults = {
-  locations: ['Bei Truppe', 'Urlaub', 'Krank', 'SonderDet'],
+  locations: ['Bei Truppe', 'SonderDet', 'Urlaub', 'Wache', 'MZR/San', 'Tot', 'Krank'],
   assignees: ['Kp Kdt', ...units],
   people: [
     {id: 'a', unit: 'Ambos', rank: 'Wm', name: 'M. Muster', role: 'Gruppenführer', location: 'Bei Truppe', comment: ''},
@@ -259,6 +269,15 @@ const defaults = {
   matrixLaneNames: {},
   matrixBaseDate: zurichDate(),
   preferences: {},
+  companyConfig: {
+    statusOptions: [
+      {name:'Bei Truppe', color:'green'}, {name:'SonderDet', color:'green'},
+      {name:'Urlaub', color:'yellow'}, {name:'Wache', color:'yellow'},
+      {name:'MZR/San', color:'red'}, {name:'Tot', color:'red'}, {name:'Krank', color:'red'}
+    ],
+    staleWarningEnabled:false, staleWarningMinutes:120,
+    todoTimes:{KpRap:'08:00', Abend:'18:00', AV:'20:00'}
+  },
   updatedByUnit: {},
   statusReports: {},
   adminMapObjects: [],
@@ -310,10 +329,16 @@ let matrixTarget;
 let matrixContext;
 let personSort = {key: 'name', direction: 1};
 let personEditing = '';
+let todoEditing = '';
+let todoFilters = {unit:'', state:'', priority:'', creator:'', time:''};
 let statusUnit = 'Kdo Z';
 let companyStatusOpen = false;
 let networkEditing = '';
 let trainingUnitFilter = '';
+let trainingPersonFilter = '', trainingSearch = '';
+let personFilters = {unit:'', status:'', assignment:'', query:''};
+let configurationVersions = {company:0, training:0};
+let requestBusy = false;
 const sections = [
   ['status', 'Statusübersicht'], ['map', 'Lagekarte'],
   ['matrix', 'Synchromatrix'], ['training', 'Ausbildungskontrolle'],
@@ -336,7 +361,8 @@ function save(message, unit, redraw = true) {
   if (unit) data.updatedByUnit[unit] = new Date().toISOString();
   let persisted = false;
   try {
-    const stored = serverMode ? {...data, adminMapObjects: undefined} : data;
+    const stored = serverMode ? {...data, people: undefined, statusReports: undefined, adminMapObjects: undefined, vehicles: undefined, lessonResults: undefined, lessonCatalog: undefined, companyConfig: undefined, requests: undefined,
+      todos: undefined, entries: undefined, matrixLanes: undefined, matrixCategoryLanes: undefined, matrixLaneNames: undefined, training: undefined} : data;
     localStorage.setItem(storageKey, JSON.stringify(stored));
     persisted = true;
     notice.textContent = message;
@@ -361,7 +387,10 @@ function personForm(person) {
     '<label>Grad<input name="rank" value="' + esc(person.rank) + '" required></label>' +
     '<label>Name<input name="name" value="' + esc(person.name) + '" required></label>' +
     '<label>Funktion<input name="role" value="' + esc(person.role) + '" required></label>' +
-    '<label>Stao<select name="location">' + options([...new Set([...preferences().locations, person.location])].filter(Boolean), person.location) + '</select></label>' +
+    '<label>Einteilung<input name="assignment" maxlength="120" list="person-assignments" value="' + esc(person.assignment) + '"></label>' +
+    '<datalist id="person-assignments"><option>Patr 12</option><option>Patr 34</option><option>ZTrupp</option></datalist>' +
+    '<label>Status Realität<select name="location">' + options([...new Set([...preferences().locations, person.location])].filter(Boolean), person.location) + '</select></label>' +
+    '<label>Status U<select name="exerciseLocation"><option value="">Nicht erfasst</option>' + options([...new Set([...preferences().locations, person.exerciseLocation])].filter(Boolean), person.exerciseLocation) + '</select></label>' +
     '<label>Kommentar<input name="comment" value="' + esc(person.comment) + '"></label>' +
     '<button class="secondary">Speichern</button></form>';
 }
@@ -369,7 +398,7 @@ function personForm(person) {
 
 const personColumns = [
   ['unit', 'Zug'], ['rank', 'Grad'], ['name', 'Name'], ['role', 'Funktion'],
-  ['location', 'Stao'], ['comment', 'Kommentar']
+  ['assignment', 'Einteilung'], ['location', 'Status Realität'], ['exerciseLocation', 'Status U'], ['comment', 'Kommentar']
 ];
 const personCollator = new Intl.Collator('de-CH', {numeric: true, sensitivity: 'base'});
 
@@ -377,12 +406,127 @@ function accountKey() {
   return view === 'zug' ? previewUnit : view === 'kp' ? 'Kp Kdt' : 'Admin';
 }
 
-function preferences() {
-  return data.preferences[accountKey()] || {locations: defaults.locations, assignees: defaults.assignees};
+function companyConfig() {
+  return {...structuredClone(defaults.companyConfig), ...data.companyConfig};
 }
+
+function preferences() {
+  const own = data.preferences[accountKey()] || {};
+  const locations = [...new Set([...companyConfig().statusOptions.map(item => item.name), ...(own.locations || [])])];
+  return {assignees:defaults.assignees, ...own, locations};
+}
+
+const peopleConfigColumns = () => personColumns.filter(([key]) => !['unit', 'location', 'exerciseLocation', 'comment'].includes(key));
+
 
 function editUnit() {
   return view === 'zug' ? previewUnit : '';
+}
+
+function personLocation(value) {
+  if (!value) return '–';
+  const option = companyConfig().statusOptions.find(item => item.name === value);
+  return statusLight(value, option?.color || 'unset');
+}
+
+function staleWarning(timestamp, now = Date.now()) {
+  const settings = companyConfig();
+  const time = Date.parse(timestamp);
+  const stale = settings.staleWarningEnabled && (!Number.isFinite(time) || now - time >= settings.staleWarningMinutes * 60000);
+  return '<span data-stale-time="' + esc(timestamp || '') + '">' + (stale ?
+    '<span class="stale-warning">' + (Number.isFinite(time) ? 'Meldung veraltet' : 'Noch keine Meldung') + '</span>' : '') + '</span>';
+}
+
+globalThis.setInterval?.(() => {
+  if (section !== 'status' || document.hidden) return;
+  for (const marker of content.querySelectorAll('[data-stale-time]')) marker.outerHTML = staleWarning(marker.dataset.staleTime);
+}, 60000);
+
+function personFilterControls(kp) {
+  const choice = (key, label, values) => '<label>' + label + '<select data-person-filter="' + key +
+    '"><option value="">Alle</option>' + options([...new Set(values)].filter(Boolean), personFilters[key]) + '</select></label>';
+  const people = filteredPeople(kp);
+  return '<div class="inline form person-filters">' + (kp ? choice('unit', 'Zug', units) : '') +
+    choice('status', 'Status Realität oder U', [...preferences().locations, ...people.flatMap(person => [person.location, person.exerciseLocation])]) +
+    choice('assignment', 'Einteilung', people.map(person => person.assignment)) +
+    '<label>Person suchen<input data-person-filter="query" value="' + esc(personFilters.query) + '" placeholder="Name, Grad oder Funktion"></label></div>';
+}
+
+function filteredPeople(kp) {
+  const query = personFilters.query.toLocaleLowerCase('de-CH');
+  return data.people.filter(person => (kp || person.unit === previewUnit) &&
+    (!kp || !personFilters.unit || person.unit === personFilters.unit) &&
+    (!personFilters.status || [person.location, person.exerciseLocation].includes(personFilters.status)) &&
+    (!personFilters.assignment || person.assignment === personFilters.assignment) &&
+    (!query || [person.name, person.rank, person.role, person.assignment].join(' ').toLocaleLowerCase('de-CH').includes(query)));
+}
+
+async function sharedRequest(path, method = 'GET', payload) {
+  const token = document.cookie.split('; ').find(part => part.startsWith('csrftoken='))?.slice(10);
+  const response = await fetch(path, {method, headers:method === 'GET' ? {} :
+    {'Content-Type':'application/json', 'X-CSRFToken':token || ''}, body:payload ? JSON.stringify(payload) : undefined});
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}));
+    throw new Error(error.error || 'Speichern fehlgeschlagen (' + response.status + ').');
+  }
+  return response.json();
+}
+
+async function persistConfiguration(key, values) {
+  if (!serverMode) return true;
+  try {
+    const row = await sharedRequest('/api/configuration/', 'POST', {key, values, version:configurationVersions[key]});
+    configurationVersions[key] = row.version;
+    return true;
+  } catch (error) {
+    notice.textContent = error.message + ' Deine Eingaben bleiben im Formular erhalten.';
+    return false;
+  }
+}
+
+function syncReportCollections(unit) {
+  const report = statusReport(unit);
+  if (Array.isArray(report.fleet)) data.vehicles = [...data.vehicles.filter(vehicle => vehicle.unit !== unit), ...report.fleet];
+  if (report.trainingResults) Object.assign(data.lessonResults, report.trainingResults);
+}
+
+function reportGroups(chapter, report) {
+  const custom = report[chapter]?._rows || {};
+  return reportTables[chapter].map(group => ({...group, rows:[...group.rows, ...(custom[group.title] || [])]}));
+}
+
+function aggregateReport(chapter) {
+  const values = {_rows:{}};
+  for (const group of reportTables[chapter]) {
+    const extras = [...new Set(units.flatMap(unit => statusReport(unit)[chapter]?._rows?.[group.title] || []))];
+    values._rows[group.title] = extras;
+    for (const row of [...group.rows, ...extras]) for (const column of group.columns) {
+      if (column === 'Verfügbar') continue;
+      const key = reportCountKey(group, row, column);
+      const known = units.map(unit => statusReport(unit)[chapter]?.[key]).filter(value => typeof value === 'number');
+      if (known.length) values[key] = known.reduce((sum, value) => sum + value, 0);
+    }
+  }
+  return {[chapter]:values};
+}
+
+function companyInventory(visible) {
+  return '<section class="status-chapter"><h2>Kp · Summierte Bestände</h2><p>Summe der erfassten Bestände aller Züge. Fehlende Meldungen sind nicht als Nullbestand bestätigt.</p>' +
+    ['people', 'equipment', 'goods'].filter(chapter => visible.includes(chapter)).map(chapter =>
+      reportCounts(chapter, aggregateReport(chapter), false)).join('') +
+      (visible.includes('vehicles') ? fleetSummary() : '') + '</section>';
+}
+
+function fleetSummary() {
+  const groups = [...new Set(data.vehicles.map(vehicle => vehicle.type || 'Ohne Typ'))];
+  const states = ['Verfügbar', 'Defekt', 'Zerstört', 'In Reparatur'];
+  return '<h3>Fahrzeugbestand aus der Mittelübersicht</h3><div class="table-scroll"><table><thead><tr><th>Typ</th><th>Bestand</th>' +
+    states.map(state => '<th>' + state + '</th>').join('') + '</tr></thead><tbody>' + groups.map(type => {
+      const fleet = data.vehicles.filter(vehicle => (vehicle.type || 'Ohne Typ') === type);
+      return '<tr><th>' + esc(type) + '</th><td>' + fleet.length + '</td>' + states.map(state => '<td>' +
+        fleet.filter(vehicle => (vehicle.state || 'Verfügbar') === state).length + '</td>').join('') + '</tr>';
+    }).join('') + '</tbody><tfoot><tr><th>Total</th><td>' + data.vehicles.length + '</td>' + states.map(state => '<td>' +
+      data.vehicles.filter(vehicle => (vehicle.state || 'Verfügbar') === state).length + '</td>').join('') + '</tr></tfoot></table></div>';
 }
 
 function companyStatusSummary() {
@@ -395,7 +539,7 @@ function companyStatusSummary() {
     const good = networks.filter(network => network.quality === 'Gut').length;
     return '<tr><th scope="row">' + unitMark(unit) + '</th><td>' +
       (total ? statusLight(total, lightColors[reportLights.indexOf(total)]) : '–') + '</td><td>' +
-      reportTime(report.updatedAt) + '</td><td>' + reportTime(data.updatedByUnit[unit]) +
+      reportTime(report.updatedAt) + ' ' + staleWarning(report.updatedAt) + '</td><td>' + reportTime(data.updatedByUnit[unit]) +
       '</td><td>' + people + '</td><td>' + fleet + '</td><td>' +
       (networks.length ? good + ' von ' + networks.length + ' gut' : '–') + '</td></tr>';
   }).join('');
@@ -409,7 +553,7 @@ function personStatus(kp) {
   const columns = kp ? personColumns : personColumns.slice(1);
   const sortKey = columns.some(([key]) => key === personSort.key) ? personSort.key : 'name';
   const direction = sortKey === personSort.key ? personSort.direction : 1;
-  const people = data.people.filter(person => kp || person.unit === previewUnit);
+  const people = filteredPeople(kp);
   people.sort((a, b) => direction * personCollator.compare(a[sortKey], b[sortKey]) ||
     personCollator.compare(a.name, b.name));
   const header = columns.map(([key, label]) => {
@@ -419,12 +563,12 @@ function personStatus(kp) {
       (active ? '<span aria-hidden="true">' + (direction === 1 ? ' ↑' : ' ↓') + '</span>' : '') + '</button></th>';
   }).join('');
   const rows = people.map(person =>
-    '<tr>' + columns.map(([key]) => '<td>' + ((key === 'unit' ? unitMark(person.unit) : esc(person[key])) || '–') + '</td>').join('') +
+    '<tr>' + columns.map(([key]) => '<td>' + ((key === 'unit' ? unitMark(person.unit) : ['location', 'exerciseLocation'].includes(key) ? personLocation(person[key]) : esc(person[key])) || '–') + '</td>').join('') +
     '<td>' + (person.unit === editUnit() ? '<button type="button" class="secondary" data-edit-person="' + esc(person.id) +
       '" aria-label="' + esc(person.name + ' bearbeiten') + '">Bearbeiten</button>' : '') + '</td></tr>'
   ).join('');
   const editing = people.find(person => person.id === personEditing && person.unit === editUnit());
-  return '<h2>Personen</h2>' + (editing ? '<section class="block"><h3 class="edit-title">' +
+  return '<h2>Personen</h2>' + personFilterControls(kp) + '<p>' + people.length + ' Personen angezeigt</p>' + (editing ? '<section class="block"><h3 class="edit-title">' +
     esc(editing.name) + ' bearbeiten</h3>' + personForm(editing) + '</section>' : '') +
     '<div class="table-scroll" tabindex="0" aria-label="Personentabelle"><table><thead><tr>' +
     header + '<th scope="col">Aktion</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
@@ -432,7 +576,7 @@ function personStatus(kp) {
 
 const statusChapters = [
   ['stand', 'Stand und Auftrag'], ['mbg', 'MBG'], ['people', 'Personen'],
-  ['equipment', 'Schlüsselsysteme und Fz'], ['vehicles', 'Mittelübersicht Fz'], ['goods', 'Schlüsselgüter'],
+  ['equipment', 'Material · Schlüsselsysteme und Fz'], ['vehicles', 'Mittelübersicht Fz'], ['goods', 'Material · Schlüsselgüter'],
   ['connections', 'Verbindungen'], ['notes', 'Bemerkungen']
 ];
 const statusOverview = ['overview', 'Kompanievergleich'];
@@ -478,12 +622,53 @@ function statusReport(unit) {
   return data.statusReports[unit] ?? {};
 }
 
-function saveStatusReport(unit, updates, message, timestamp = new Date().toISOString()) {
-  data.statusReports[unit] = {...statusReport(unit), ...updates, updatedAt: timestamp};
+let statusBusy = false;
+
+async function statusRequest(method = 'GET', payload) {
+  const token = document.cookie.split('; ').find(part => part.startsWith('csrftoken='))?.slice(10);
+  const response = await fetch('/api/status/', {method,
+    headers: method === 'GET' ? {} : {'Content-Type': 'application/json', 'X-CSRFToken': token || ''},
+    body: payload ? JSON.stringify(payload) : undefined});
+  if (!response.ok) {
+    const details = await response.json().catch(() => ({}));
+    throw new Error(details.error || 'Statusanfrage fehlgeschlagen (' + response.status + ').');
+  }
+  return response.json();
+}
+
+async function saveStatusReport(unit, updates, message, timestamp = new Date().toISOString(), form) {
+  if (statusBusy) return false;
+  if (serverMode) {
+    const [chapter, values] = Object.entries(updates)[0];
+    const version = statusReport(unit).versions?.[chapter] ?? 0;
+    const buttons = [...(form?.querySelectorAll('button') ?? [])];
+    statusBusy = true;
+    buttons.forEach(button => button.disabled = true);
+    try {
+      const record = await statusRequest('POST', {unit, chapter, values, version});
+      const previous = statusReport(unit);
+      data.statusReports[unit] = {...previous, [chapter]: record.values,
+        versions: {...previous.versions, [chapter]: record.version}, updatedAt: record.updatedAt};
+      timestamp = record.updatedAt;
+    } catch (error) {
+      notice.textContent = error.message + ' Deine Eingaben wurden nicht gespeichert und bleiben im Formular erhalten.';
+      return false;
+    } finally {
+      statusBusy = false;
+      buttons.forEach(button => button.disabled = false);
+    }
+  } else {
+    data.statusReports[unit] = {...statusReport(unit), ...updates, updatedAt: timestamp};
+  }
+  syncReportCollections(unit);
   save(message, unit, false);
   const lastReport = content.querySelector('[data-last-report]');
   if (lastReport) lastReport.innerHTML = reportTime(timestamp);
+  for (const marker of content.querySelectorAll('[data-stale-time]')) {
+    if (!marker.closest('[data-status-overview]')) marker.outerHTML = staleWarning(timestamp);
+  }
   refreshStatusOverview();
+  return true;
 }
 
 function refreshStatusOverview() {
@@ -514,7 +699,7 @@ function reportTime(timestamp) {
 
 function reportTextFields(chapter, unit) {
   if (chapter === 'stand') return [
-    ['location', 'Standort (KP)'], ['total', 'Gesamtstatus', reportLights], ['task', 'Auftrag', true]
+    ['location', 'Aktueller Standort'], ['total', 'Gesamtstatus', reportLights], ['task', 'Aktueller Auftrag', true]
   ];
   if (chapter === 'mbg') return (unit === 'Kdo Z'
     ? ['MBG', 'ABC MBG', 'TEL MBG'] : ['MBG', 'MBG KP', 'TEL MBG', 'ABC MBG', 'MBG Kampf'])
@@ -522,7 +707,7 @@ function reportTextFields(chapter, unit) {
   if (chapter === 'contacts') return [
     ['command', 'Kp Fhr'], ['unit', 'Z'], ['guard', 'Wache'], ['threema', 'THREEMA']
   ];
-  return [['remarks', 'Besondere Bemerkungen', true]];
+  return [['motivation', 'Motivation bei Truppe', ['Hoch', 'Mittel', 'Tief']], ['remarks', 'Besondere Bemerkungen', true]];
 }
 
 function reportText(chapter, unit, report, editable) {
@@ -543,7 +728,8 @@ function reportText(chapter, unit, report, editable) {
     } else if (type === true) {
       field = '<textarea name="' + key + '" rows="4">' + esc(value) + '</textarea>';
     } else {
-      field = '<input name="' + key + '" value="' + esc(value) + '">';
+      field = '<input' + (chapter === 'mbg' ? ' type="number" min="1" max="4" step="1"' : '') +
+        ' name="' + key + '" value="' + esc(value) + '">';
     }
     const caption = Array.isArray(type) ? statusLight(label, lightColors[type.indexOf(value)]) : label;
     return '<label>' + caption + field + '</label>';
@@ -556,9 +742,11 @@ function reportCountKey(group, row, column) {
 
 function reportCount(values, group, row, column) {
   const read = key => values[reportCountKey(group, row, key)];
-  if (!group.supplies || column !== 'Verfügbar') return read(column);
-  if (read('Total') === undefined || read('Verbraucht') === undefined) return undefined;
-  return read('Total') - read('Verbraucht');
+  if (column !== 'Verfügbar') return read(column);
+  const stock = read(group.supplies ? 'Total' : 'Bestand');
+  if (stock === undefined) return undefined;
+  const deductions = group.columns.filter(key => !['Bestand', 'Total', 'Verfügbar'].includes(key));
+  return stock - deductions.reduce((sum, key) => sum + (read(key) ?? 0), 0);
 }
 
 function reportAvailability(stock, available, minimum) {
@@ -580,9 +768,9 @@ function reportCountTable(group, values, editable) {
   const completeAvailability = rows.every(row =>
     (reportCount(values, group, row, 'Bestand') === undefined) ===
     (reportCount(values, group, row, 'Verfügbar') === undefined));
-  const body = rows.map(row => '<tr><th scope="row">' + row + '</th>' + columns.map(column => {
+  const body = rows.map(row => '<tr><th scope="row">' + esc(row) + '</th>' + columns.map(column => {
     const value = reportCount(values, group, row, column);
-    if (!editable || (supplies && column === 'Verfügbar')) return '<td>' + display(value) + '</td>';
+    if (!editable || column === 'Verfügbar') return '<td>' + display(value) + '</td>';
     return '<td><input type="number" min="0" step="' + (supplies ? '0.01' : '1') +
       '" name="' + esc(reportCountKey(group, row, column)) + '" value="' + esc(value) +
       '" aria-label="' + esc(row + ', ' + column) + '"></td>';
@@ -599,12 +787,13 @@ function reportCountTable(group, values, editable) {
     '"><table><thead><tr><th scope="col">' + (title === 'Personenbestand' ? 'Gradgruppe' : 'Position') + '</th>' +
     columns.map(column => '<th scope="col">' + column + '</th>').join('') +
     (supplies ? '<th scope="col">Anteil verfügbar</th>' : '') + '</tr></thead><tbody>' + body + '</tbody>' +
-    footer + '</table></div></section>';
+    footer + '</table></div>' + (editable ? '<label class="custom-row">Weitere Position in ' + esc(title) +
+      '<input name="new-row-' + esc(title) + '" maxlength="120" placeholder="Name eingeben und Bestände speichern"></label>' : '') + '</section>';
 }
 
 function reportCounts(chapter, report, editable) {
   const values = report[chapter] ?? {};
-  const tables = reportTables[chapter].map(group => reportCountTable(group, values, editable)).join('');
+  const tables = reportGroups(chapter, report).map(group => reportCountTable(group, values, editable)).join('');
   return editable ? '<form class="form status-counts" data-report-counts="' + chapter + '">' +
     tables + '<button class="primary">Bestände speichern</button></form>' : tables;
 }
@@ -643,7 +832,7 @@ function status(kp) {
     '<div class="form status-unit"><label>Formation der Statusmeldung<select data-status-unit>' +
     options(units, unit) + '</select></label></div>' : '';
   const chapters = {
-    stand: () => '<p>Letzte Meldung · <span data-last-report>' + reportTime(report.updatedAt) + '</span></p>' +
+    stand: () => '<p>Letzte Meldung · <span data-last-report>' + reportTime(report.updatedAt) + '</span> ' + staleWarning(report.updatedAt) + '</p>' +
       reportText('stand', unit, report, editable),
     mbg: () => reportText('mbg', unit, report, editable),
     people: () => '<div data-person-status>' + personStatus(kp) + '</div>' + reportCounts('people', report, editable),
@@ -658,14 +847,14 @@ function status(kp) {
   const detail = picker + displayed.map(([key, label]) =>
     '<section class="status-chapter">' + (key === 'people' ? '' : '<h2>' + label + '</h2>') +
     chapters[key]() + '</section>').join('');
-  return heading + (kp ? overview + '<details class="block" data-company-details' +
+  return heading + (kp ? overview + companyInventory(visible) + '<details class="block" data-company-details' +
     (companyStatusOpen || !overview ? ' open' : '') + '><summary>Zugdetails</summary>' +
     '<div class="status-details">' + detail + '</div></details>' : detail);
 }
 
 
 const vehicleColumns = [
-  ['inventory', 'Nr.'], ['tank', 'Tank'], ['ammunition', 'Munition'], ['material', 'Material'],
+  ['inventory', 'Nr.'], ['type', 'Fahrzeugtyp'], ['isCommand', 'ZFhr-Fz'], ['state', 'Status'], ['tank', 'Tank'], ['ammunition', 'Munition'], ['material', 'Material'],
   ['comment', 'Kommentare'], ['driver', 'Fahrer'], ['radioOperator', 'Funker'],
   ['commander', 'Fz Kdt'], ['observer', 'Beobachter']
 ];
@@ -700,7 +889,7 @@ function vehicleDetail(tag, vehicle, key, people) {
   const percent = isLevel ? vehiclePercent(vehicle[key]) : null;
   const low = vehicleLevelIsLow(percent);
   const person = vehicleCrewKeys.includes(key) ? vehicleCrewMember(people, vehicle[key]) : undefined;
-  const text = isLevel ? (percent === null ? '–' : percent + ' %') : (person?.name || vehicle[key] || '–');
+  const text = key === 'isCommand' ? (vehicle.isCommand ? 'Ja' : 'Nein') : isLevel ? (percent === null ? '–' : percent + ' %') : (person?.name || vehicle[key] || '–');
   return '<' + tag + ' class="preserve-lines' + (low ? ' vehicle-level-low' : '') + '">' + esc(text) +
     (low ? '<span class="vehicle-level-alert"> (Warnschwelle erreicht)</span>' : '') + '</' + tag + '>';
 }
@@ -721,6 +910,8 @@ function vehicleForm(vehicle) {
     .sort((a, b) => personCollator.compare(a.name, b.name));
   const fields = vehicleColumns.map(([key, label]) => {
     const value = esc(vehicle[key]);
+    if (key === 'isCommand') return '<label>ZFhr-Fz<input type="checkbox" name="isCommand"' + (vehicle.isCommand ? ' checked' : '') + '></label>';
+    if (key === 'state') return '<label>Status<select name="state">' + options(['Verfügbar', 'Defekt', 'Zerstört', 'In Reparatur'], vehicle.state || 'Verfügbar') + '</select></label>';
     if (vehicleLevelKeys.includes(key)) {
       const percent = vehiclePercent(vehicle[key]);
       const low = vehicleLevelIsLow(percent);
@@ -779,7 +970,7 @@ function vehicles(kp) {
       vehicleColumns.slice(1).map(([key]) => vehicleDetail('td', vehicle, key, people)).join('') +
       '<td>' + reportTime(vehicle.updatedAt) + '</td></tr>';
   }).join('');
-  return '<div class="table-scroll" tabindex="0" aria-label="Fahrzeugtabelle"><table class="fleet-table"><thead><tr>' +
+  return (kp ? '' : '<div class="inline form"><button type="button" class="secondary" data-add-vehicle>Fahrzeug hinzufügen</button><button type="button" class="secondary" data-add-command-vehicle>ZFhr-Fz hinzufügen</button></div>') + '<div class="table-scroll" tabindex="0" aria-label="Fahrzeugtabelle"><table class="fleet-table"><thead><tr>' +
     (kp ? '<th scope="col">Zug</th>' : '') +
     vehicleColumns.map(([, label]) => '<th scope="col">' + label + '</th>').join('') +
     '<th scope="col">Zuletzt bearbeitet</th>' +
@@ -787,20 +978,175 @@ function vehicles(kp) {
     '</tbody></table></div><dialog id="vehicle-dialog" aria-labelledby="vehicle-title"></dialog>';
 }
 
-function todo() {
-  const list = data.todos.slice().sort((a, b) => Number(a.done) - Number(b.done) || a.priority.localeCompare(b.priority));
-  return '<h2>Kp-To-do-Liste</h2><form class="inline form" data-todo>' +
-    '<label>Aufgabe<input name="title" required maxlength="160"></label>' +
-    '<label>Priorität<select name="priority">' + options(['A', 'B', 'C'], 'B') + '</select></label>' +
-    '<label>Zuweisen an<select name="assignee">' + options(['Nicht zugewiesen', ...preferences().assignees], 'Nicht zugewiesen') +
-    '</select></label><button class="primary">Hinzufügen</button></form>' +
-    '<ul class="task-list">' + list.map(task => '<li><span class="priority">' + esc(task.priority) +
-      '</span><span><strong>' + esc(task.title) + '</strong><br><span class="muted">' + unitMark(task.assignee) +
-      '</span></span><button class="secondary" type="button" data-task="' + esc(task.id) +
-      '" aria-pressed="' + task.done + '">' + (task.done ? 'Wieder öffnen' : 'Erledigt') + '</button></li>').join('') + '</ul>';
+function taskCreator(task) {
+  return task.createdBy || 'Unbekannt';
 }
 
+function canEditTask(task) {
+  return view === 'kp' || (view === 'zug' &&
+    (taskCreator(task) === accountKey() || task.assignee === previewUnit || task.assignee === 'Alle Z'));
+}
 
+function filteredTasks() {
+  return data.todos.filter(task =>
+    (!todoFilters.unit || task.assignee === todoFilters.unit || task.assignee === 'Alle Z') &&
+    (!todoFilters.state || (todoFilters.state === 'Erledigt') === Boolean(task.done)) &&
+    (!todoFilters.priority || task.priority === todoFilters.priority) &&
+    (!todoFilters.creator || taskCreator(task) === todoFilters.creator) &&
+    (!todoFilters.time || task.timePreset === todoFilters.time))
+    .sort((a, b) => Number(a.done) - Number(b.done) || a.priority.localeCompare(b.priority));
+}
+
+function todo() {
+  const editing = data.todos.find(task => task.id === todoEditing && canEditTask(task));
+  const values = editing || {priority:'B', assignee:editUnit() || 'Nicht zugewiesen'};
+  const filter = (key, label, choices) => '<label>' + label + '<select data-todo-filter="' + key + '">' +
+    '<option value="">Alle</option>' + options([...new Set(choices)], todoFilters[key]) + '</select></label>';
+  return '<h2>Kp-To-do-Liste</h2><div class="inline form task-filters">' +
+    filter('unit', 'Ansicht pro Z / Zuweisung', [...units, 'Kp Kdt', 'Nicht zugewiesen',
+      ...preferences().assignees.filter(item => !missionUnits.includes(item) && item !== 'Nicht zugewiesen')]) +
+    filter('state', 'Status', ['Offen', 'Erledigt']) + filter('priority', 'Priorität', ['A', 'B', 'C']) +
+    filter('creator', 'Erstellt von', [...new Set(data.todos.map(taskCreator))]) +
+    filter('time', 'Zeitvorlage', Object.keys(companyConfig().todoTimes)) +
+    '<button type="button" class="secondary" data-reset-todo-filter>Filter zurücksetzen</button></div>' +
+    '<h3>' + (editing ? 'Aufgabe bearbeiten' : 'Neue Aufgabe') + '</h3>' +
+    '<form class="inline form" data-todo data-task-id="' + esc(editing?.id) + '">' +
+    '<label>Aufgabe<input name="title" required maxlength="160" value="' + esc(values.title) + '"></label>' +
+    '<label>Priorität<select name="priority">' + options(['A', 'B', 'C'], values.priority) + '</select></label>' +
+    '<label>Zuweisen an<select name="assignee">' +
+      options([...new Set(['Nicht zugewiesen', 'Alle Z', ...missionUnits, ...preferences().assignees, values.assignee])], values.assignee) +
+    '</select></label><label>Datum<input type="date" name="date" value="' + esc(values.date) + '"></label>' +
+    '<label>Zeitvorlage<select name="timePreset" data-todo-time><option value="">Keine Vorlage</option>' +
+      options(Object.keys(companyConfig().todoTimes), values.timePreset || '') + '</select></label>' +
+    '<label>Zeit<input type="time" name="time" value="' + esc(values.time) + '"></label>' +
+    '<small>Mit Datum und Zeit erscheint die Aufgabe automatisch in der Synchromatrix (30 Minuten).</small>' +
+    '<button class="primary">' + (editing ? 'Speichern' : 'Hinzufügen') + '</button>' +
+    (editing ? '<button type="button" class="secondary" data-cancel-todo>Abbrechen</button>' : '') + '</form>' +
+    '<ul class="task-list">' + filteredTasks().map(task => '<li class="' + (task.done ? 'task-done' : '') + '">' +
+      '<span class="priority">' + esc(task.priority) + '</span><span><strong>' + esc(task.title) +
+      '</strong><br><span class="muted">' + unitMark(task.assignee) + ' · ' + (task.done ? 'Erledigt' : 'Offen') +
+      (task.date ? ' · ' + esc(task.date + ' ' + (task.time || '')) : '') +
+      (task.timePreset ? ' · ' + esc(task.timePreset) : '') + '<br>Erstellt: ' +
+      esc(taskCreator(task) === accountKey() ? 'Selbst (' + taskCreator(task) + ')' : taskCreator(task)) +
+      '</span></span>' + (canEditTask(task) ? '<span class="task-actions"><button class="secondary" type="button" data-task="' +
+      esc(task.id) + '" aria-pressed="' + Boolean(task.done) + '">' + (task.done ? 'Wieder öffnen' : 'Erledigt') +
+      '</button><button class="secondary" type="button" data-edit-task="' + esc(task.id) + '">Bearbeiten</button></span>' : '') +
+      '</li>').join('') + '</ul>' + (filteredTasks().length ? '' : '<p>Keine Aufgaben für diese Filter.</p>');
+}
+
+function todoMatrixEntries() {
+  return data.todos.filter(task => validMissionDate(task.date || '') && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(task.time || ''))
+    .flatMap(task => {
+      const assigned = task.assignee === 'Alle Z' ? units : [units.includes(task.assignee) ? task.assignee : ''];
+      const end = minutes(task.time) + 30;
+      return assigned.map(unit => ({id:'todo:' + task.id + ':' + unit, todoId:task.id, title:task.title,
+        category:'Andere', block:unit ? 'Züge' : 'Allgemein', unit, date:task.date, start:task.time,
+        end:clockTime(end % 1440), endDate:offsetMatrixDate(task.date, Math.floor(end / 1440)),
+        owner:task.assignee, createdBy:taskCreator(task),
+        missionState:task.done ? 'Abgeschlossen' : 'Geplant',
+        details:'ToDo · ' + task.assignee + (task.timePreset ? ' · ' + task.timePreset : '') +
+          ' · Bearbeitung in der ToDo-Liste.'}));
+    });
+}
+
+function allMatrixEntries() {
+  return [...data.entries, ...todoMatrixEntries()];
+}
+
+let planningBusy = false;
+let layoutVersions = {};
+
+async function planningRequest(payload, uploads = []) {
+  const token = document.cookie.split('; ').find(part => part.startsWith('csrftoken='))?.slice(10);
+  const headers = payload ? {'X-CSRFToken': token || ''} : {};
+  let body;
+  if (uploads.length) {
+    body = new FormData();
+    body.append('payload', JSON.stringify(payload));
+    for (const {id, file} of uploads) body.append('file:' + id, file);
+  } else if (payload) {
+    headers['Content-Type'] = 'application/json';
+    body = JSON.stringify(payload);
+  }
+  const response = await fetch('/api/planning/', {method: payload ? 'POST' : 'GET', headers, body});
+  if (!response.ok) {
+    const details = await response.json().catch(() => ({}));
+    throw new Error(details.error || 'Planung konnte nicht geladen oder gespeichert werden (' + response.status + ').');
+  }
+  return response.json();
+}
+
+function applyMatrixLayout(row) {
+  const key = row.category + '|' + row.unit;
+  layoutVersions[key] = row.version;
+  if (row.category === 'BLAU') data.matrixLanes[row.unit] = row.lanes;
+  else data.matrixCategoryLanes[matrixLaneNameKey(row.category, row.unit, 'extra')] = row.lanes;
+  for (const name of Object.keys(data.matrixLaneNames)) {
+    if (name.startsWith(key + '|')) delete data.matrixLaneNames[name];
+  }
+  for (const [lane, title] of Object.entries(row.names)) data.matrixLaneNames[key + '|' + lane] = title;
+}
+
+function applyPlanningSnapshot(snapshot) {
+  data.todos = snapshot.todos;
+  data.entries = snapshot.entries;
+  data.matrixLanes = {}; data.matrixCategoryLanes = {}; data.matrixLaneNames = {}; layoutVersions = {};
+  snapshot.layouts.forEach(applyMatrixLayout);
+}
+
+function preserveBrowserPlanning() {
+  try {
+    const key = storageKey + '-planning-backup';
+    if (localStorage.getItem(key)) return;
+    const previous = JSON.parse(localStorage.getItem(storageKey) || '{}');
+    const backup = Object.fromEntries(['todos', 'entries', 'matrixLanes', 'matrixCategoryLanes', 'matrixLaneNames', 'matrixBaseDate']
+      .filter(name => Object.hasOwn(previous, name)).map(name => [name, previous[name]]));
+    if (Object.keys(backup).length) localStorage.setItem(key, JSON.stringify(backup));
+  } catch {
+    // An unavailable browser store has no readable legacy data to migrate.
+  }
+}
+
+async function persistPlanning(kind, value, {form, action = 'save', uploads = []} = {}) {
+  if (planningBusy) {
+    notice.textContent = 'Eine Planungsänderung wird noch gespeichert. Bitte kurz warten.';
+    return false;
+  }
+  const payload = kind === 'layout' ? {kind, ...value} :
+    {kind, action, id: value.id, version: value.version ?? 0, values: value};
+  const controls = [...(form?.querySelectorAll('button, input, select, textarea') ?? [])];
+  const disabled = controls.map(control => control.disabled);
+  controls.forEach(control => control.disabled = true);
+  planningBusy = true;
+  try {
+    const record = await planningRequest(payload, uploads);
+    if (kind === 'layout') applyMatrixLayout(record);
+    else {
+      const key = kind === 'todo' ? 'todos' : 'entries';
+      const index = data[key].findIndex(item => item.id === record.id);
+      if (record.deleted) data[key] = data[key].filter(item => item.id !== record.id);
+      else if (index === -1) data[key].push(record);
+      else data[key][index] = record;
+    }
+    return true;
+  } catch (error) {
+    notice.textContent = error.message + ' Die Änderung wurde nicht gespeichert. Formulareingaben bleiben erhalten.';
+    const field = form?.querySelector('[data-entry-error]');
+    if (field) field.textContent = notice.textContent;
+    return false;
+  } finally {
+    planningBusy = false;
+    controls.forEach((control, index) => control.disabled = disabled[index]);
+  }
+}
+
+function currentMatrixLayout(category, unit) {
+  const prefix = category + '|' + unit + '|';
+  return {category, unit, version: layoutVersions[category + '|' + unit] ?? 0,
+    lanes: structuredClone(category === 'BLAU' ? data.matrixLanes[unit] ?? [] : categoryMatrixLanes(category, unit)),
+    names: Object.fromEntries(Object.entries(data.matrixLaneNames).filter(([key]) => key.startsWith(prefix))
+      .map(([key, value]) => [key.slice(prefix.length), value]))};
+}
 
 const lessonStates = ['Offen', 'Absolviert', 'Nachholen'];
 const requestStates = ['Offen', 'In Prüfung', 'Umgesetzt'];
@@ -832,41 +1178,161 @@ function trainingSummary(lessons) {
     '</tbody><tfoot>' + summaryRow('Total', data.people) + '</tfoot></table></div></section>';
 }
 
+function trainingSelection(kp) {
+  const unit = kp ? trainingUnitFilter : previewUnit;
+  const hidden = preferences().hiddenTrainingLessons || [];
+  const lessons = activeLessons().filter(lesson => kp || !hidden.includes(lesson.id));
+  const query = trainingSearch.toLocaleLowerCase('de-CH');
+  const people = data.people.filter(person => (!unit || person.unit === unit) &&
+    (!trainingPersonFilter || person.id === trainingPersonFilter) &&
+    (!query || [person.name, person.rank, person.assignment].join(' ').toLocaleLowerCase('de-CH').includes(query)))
+    .sort((a, b) => units.indexOf(a.unit) - units.indexOf(b.unit) || personCollator.compare(a.name, b.name));
+  return {unit, lessons, people};
+}
+
 function training(kp) {
-  const filter = kp ? trainingUnitFilter : previewUnit;
-  const active = activeLessons();
-  const hidden = preferences().hiddenTrainingLessons ?? [];
-  const lessons = kp ? active : active.filter(lesson => !hidden.includes(lesson.id));
-  const people = data.people.filter(person => !filter || person.unit === filter);
-  people.sort((a, b) => units.indexOf(a.unit) - units.indexOf(b.unit) ||
-    personCollator.compare(a.name, b.name));
-  const rows = people.map(person => {
-    const editable = person.unit === editUnit();
-    return '<tr><td>' + unitMark(person.unit) + '</td><th scope="row">' + esc(person.rank + ' ' + person.name) +
-      '</th>' + lessons.map(lesson => {
-        const current = lessonResult(person, lesson);
-        return '<td>' + (editable ? '<select data-lesson="' + esc(lesson.id) + '" data-student="' + esc(person.id) +
-          '" aria-label="' + esc(person.name + ' – ' + lesson.title) + '">' +
-          options(lessonStates, current) + '</select>' : esc(current)) + '</td>';
-      }).join('') + '</tr>';
-  }).join('');
-  const previous = data.training.filter(entry => !filter || entry.unit === filter);
-  const archive = previous.length ? '<details class="block"><summary>Bisherige Ausbildungseinträge</summary><ul>' +
-    previous.map(entry => '<li>' + esc([entry.unit, entry.topic, entry.date, entry.state, entry.note].filter(Boolean).join(' · ')) + '</li>').join('') +
-    '</ul></details>' : '';
-  const controls = kp ? trainingSummary(active) + '<div class="form training-filter"><label>Zug filtern<select data-training-unit>' +
-    '<option value="">Alle Züge</option>' + options(units, filter) + '</select></label></div>' :
-    (active.length ? '<details class="block training-settings"><summary>Sichtbare Ausbildungsinhalte</summary>' +
-      '<form class="form section-form" data-training-visibility>' + active.map(lesson =>
-        '<label class="training-active"><input type="checkbox" name="trainingLesson" value="' + esc(lesson.id) + '"' +
-        (hidden.includes(lesson.id) ? '' : ' checked') + '>' + esc(lesson.title) + '</label>').join('') +
+  const {unit, lessons, people} = trainingSelection(kp);
+  const active = activeLessons(), hidden = preferences().hiddenTrainingLessons || [];
+  const candidates = data.people.filter(person => !unit || person.unit === unit);
+  const controls = (kp ? trainingSummary(active) : '') + '<div class="inline form training-controls">' +
+    (kp ? '<label>Zug filtern<select data-training-unit><option value="">Alle Züge</option>' + options(units, unit) + '</select></label>' : '') +
+    '<label>Person filtern<select data-training-person><option value="">Alle Personen</option>' + candidates.map(person =>
+      '<option value="' + esc(person.id) + '"' + (person.id === trainingPersonFilter ? ' selected' : '') + '>' + esc(person.rank + ' ' + person.name) + '</option>').join('') + '</select></label>' +
+    '<label>Person suchen<input data-training-search value="' + esc(trainingSearch) + '" placeholder="Name, Grad oder Einteilung"></label>' +
+    '<button type="button" class="secondary" data-export-training="csv">CSV exportieren</button>' +
+    '<button type="button" class="secondary" data-export-training="xlsx">Excel-Ausbildungskontrolle exportieren</button></div>' +
+    (!kp && active.length ? '<details class="block training-settings"><summary>Sichtbare Ausbildungsinhalte</summary><form class="form section-form" data-training-visibility>' +
+      active.map(lesson => '<label><input type="checkbox" name="trainingLesson" value="' + esc(lesson.id) + '"' + (hidden.includes(lesson.id) ? '' : ' checked') + '>' + esc(lesson.title) + '</label>').join('') +
       '<button class="secondary">Auswahl speichern</button></form></details>' : '');
-  const table = rows ? '<div class="table-scroll lesson-table" tabindex="0" aria-label="Ausbildungskontrolle"><table>' +
-    '<thead><tr><th scope="col">Zug</th><th scope="col">Person</th>' +
-    lessons.map(lesson => '<th scope="col">' + esc(lesson.title) + '</th>').join('') +
-    '</tr></thead><tbody>' + rows + '</tbody></table></div>' : '<p>Keine Personen erfasst.</p>';
-  return '<h2>Ausbildungskontrolle</h2>' + controls +
-    (!lessons.length ? '<p>Keine Ausbildungsinhalte sichtbar.</p>' : '') + table + archive;
+  const rows = people.map(person => '<tr><td>' + unitMark(person.unit) + '</td><th scope="row">' + esc(person.rank + ' ' + person.name) + '</th>' +
+    lessons.map(lesson => {
+      const current = lessonResult(person, lesson), editable = person.unit === editUnit();
+      const label = esc(person.name + ' – ' + lesson.title);
+      return '<td><div class="lesson-cell"><input class="training-check" type="checkbox" data-lesson-check="' + esc(lesson.id) +
+        '" data-student="' + esc(person.id) + '" aria-label="' + label + ' absolviert"' + (current === 'Absolviert' ? ' checked' : '') +
+        (editable ? '' : ' disabled') + '>' + (editable ? '<select data-lesson="' + esc(lesson.id) + '" data-student="' +
+        esc(person.id) + '" aria-label="' + label + ' Status">' + options(lessonStates, current) + '</select>' : esc(current)) + '</div></td>';
+    }).join('') + '</tr>').join('');
+  const previous = data.training.filter(entry => !unit || entry.unit === unit);
+  const archive = previous.length ? '<details class="block"><summary>Bisherige Ausbildungseinträge</summary><ul>' + previous.map(entry =>
+    '<li>' + esc([entry.unit, entry.topic, entry.date, entry.state, entry.note].filter(Boolean).join(' · ')) + '</li>').join('') + '</ul></details>' : '';
+  return '<h2>Ausbildungskontrolle</h2>' + controls + '<p>' + people.length + ' Personen · Export entspricht der gefilterten Ansicht.</p>' +
+    (!lessons.length ? '<p>Keine Ausbildungsinhalte sichtbar.</p>' : '') + '<div class="table-scroll lesson-table"><table><thead><tr><th>Zug</th><th>Person</th>' +
+    lessons.map(lesson => '<th>' + esc(lesson.title) + '</th>').join('') + '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
+    (people.length ? '' : '<p>Keine Personen für diese Filter.</p>') + archive;
+}
+
+async function updateLesson(field) {
+  if (statusBusy) {
+    notice.textContent = 'Eine Speicherung läuft bereits. Bitte erneut versuchen.';
+    render();
+    return;
+  }
+  const person = data.people.find(person => person.id === field.dataset.student);
+  const lesson = field.dataset.lesson || field.dataset.lessonCheck;
+  if (!person || person.unit !== editUnit() || !activeLessons().some(item => item.id === lesson)) return;
+  const value = field.hasAttribute('data-lesson-check') ? (field.checked ? 'Absolviert' : 'Offen') : field.value;
+  if (!lessonStates.includes(value)) return;
+  const values = Object.fromEntries(data.people.filter(item => item.unit === person.unit).map(item =>
+    [item.id, {...(data.lessonResults[item.id] || {})}]));
+  values[person.id][lesson] = value;
+  for (const control of content.querySelectorAll('[data-lesson], [data-lesson-check]')) control.disabled = true;
+  const saved = await saveStatusReport(person.unit, {trainingResults:values}, 'Ausbildungsstand gespeichert.');
+  if (!saved) notice.textContent ||= 'Eine Speicherung läuft bereits. Bitte erneut versuchen.';
+  render();
+}
+
+
+function trainingExportRows(wide = false) {
+  const {lessons, people} = trainingSelection(view === 'kp');
+  if (wide) return [['Zug', 'Grad', 'Name', 'Einteilung', ...lessons.map(lesson => lesson.title)],
+    ...people.map(person => [person.unit, person.rank, person.name, person.assignment || '',
+      ...lessons.map(lesson => lessonResult(person, lesson))])];
+  return [['Zug', 'Grad', 'Name', 'Einteilung', 'Ausbildungsinhalt', 'Status'],
+    ...people.flatMap(person => lessons.map(lesson => [person.unit, person.rank, person.name,
+      person.assignment || '', lesson.title, lessonResult(person, lesson)]))];
+}
+
+function trainingCsv() {
+  const cell = value => {
+    let text = String(value ?? '');
+    if (/^[\s]*[=+@-]/.test(text) || /^[\t\r\n]/.test(text)) text = "'" + text;
+    return '"' + text.replace(/"/g, '""') + '"';
+  };
+  return '\uFEFF' + trainingExportRows().map(row => row.map(cell).join(';')).join('\r\n') + '\r\n';
+}
+
+// A small, uncompressed OOXML archive keeps the standalone HTML usable offline.
+function zipFiles(files) {
+  const encode = value => new TextEncoder().encode(value);
+  const chunks = [], directory = [];
+  let offset = 0, directorySize = 0;
+  const header = size => new Uint8Array(size);
+  const put = (bytes, start, value, size = 4) => {
+    const view = new DataView(bytes.buffer);
+    if (size === 2) view.setUint16(start, value, true); else view.setUint32(start, value >>> 0, true);
+  };
+  for (const [path, contents] of Object.entries(files)) {
+    const name = encode(path), body = encode(contents);
+    let crc = 0xffffffff;
+    for (const byte of body) {
+      crc ^= byte;
+      for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+    }
+    crc = (crc ^ 0xffffffff) >>> 0;
+    const local = header(30);
+    put(local, 0, 0x04034b50); put(local, 4, 20, 2); put(local, 6, 0x800, 2);
+    put(local, 12, 33, 2); put(local, 14, crc); put(local, 18, body.length); put(local, 22, body.length);
+    put(local, 26, name.length, 2);
+    chunks.push(local, name, body);
+    const central = header(46);
+    put(central, 0, 0x02014b50); put(central, 4, 20, 2); put(central, 6, 20, 2); put(central, 8, 0x800, 2);
+    put(central, 14, 33, 2); put(central, 16, crc); put(central, 20, body.length); put(central, 24, body.length);
+    put(central, 28, name.length, 2); put(central, 42, offset);
+    directory.push(central, name); directorySize += central.length + name.length;
+    offset += local.length + name.length + body.length;
+  }
+  const end = header(22), count = Object.keys(files).length;
+  put(end, 0, 0x06054b50); put(end, 8, count, 2); put(end, 10, count, 2); put(end, 12, directorySize); put(end, 16, offset);
+  const result = new Uint8Array(offset + directorySize + end.length);
+  let position = 0;
+  for (const chunk of [...chunks, ...directory, end]) { result.set(chunk, position); position += chunk.length; }
+  return result;
+}
+
+function trainingXlsx() {
+  const rows = trainingExportRows(true);
+  const xml = value => String(value ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/[&<>"']/g,
+    char => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&apos;'})[char]);
+  const column = index => {
+    let label = '';
+    for (let number = index + 1; number; number = Math.floor((number - 1) / 26)) label = String.fromCharCode(65 + (number - 1) % 26) + label;
+    return label;
+  };
+  const last = column(rows[0].length - 1) + rows.length;
+  const sheet = '<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    '<dimension ref="A1:' + last + '"/><sheetViews><sheetView workbookViewId="0"><pane xSplit="4" ySplit="1" topLeftCell="E2" activePane="bottomRight" state="frozen"/></sheetView></sheetViews>' +
+    '<cols><col min="1" max="2" width="14" customWidth="1"/><col min="3" max="4" width="24" customWidth="1"/><col min="5" max="204" width="22" customWidth="1"/></cols><sheetData>' +
+    rows.map((row, rowIndex) => '<row r="' + (rowIndex + 1) + '">' + row.map((value, cellIndex) =>
+      '<c r="' + column(cellIndex) + (rowIndex + 1) + '" t="inlineStr"><is><t xml:space="preserve">' + xml(value) + '</t></is></c>').join('') + '</row>').join('') +
+    '</sheetData><autoFilter ref="A1:' + last + '"/></worksheet>';
+  return zipFiles({
+    '[Content_Types].xml':'<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
+    '_rels/.rels':'<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+    'xl/workbook.xml':'<?xml version="1.0"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Ausbildungskontrolle" sheetId="1" r:id="rId1"/></sheets></workbook>',
+    'xl/_rels/workbook.xml.rels':'<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
+    'xl/worksheets/sheet1.xml':sheet
+  });
+}
+
+function exportTraining(format) {
+  const isExcel = format === 'xlsx';
+  const blob = new Blob([isExcel ? trainingXlsx() : trainingCsv()], {type:isExcel ?
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'text/csv;charset=utf-8'});
+  const url = URL.createObjectURL(blob), link = document.createElement('a');
+  link.href = url; link.download = 'ausbildungskontrolle-' + zurichDate() + (isExcel ? '.xlsx' : '.csv');
+  document.body.append(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function trainingConfig() {
@@ -885,7 +1351,7 @@ function trainingConfig() {
 
 function peopleConfig() {
   const own = data.people.filter(person => person.unit === editUnit());
-  const columns = personColumns.slice(1);
+  const columns = peopleConfigColumns();
   const cells = person => columns.map(([key, label]) => '<td><input name="roster-' + esc(person.id + '-' + key) +
     '" value="' + esc(person[key]) + '" aria-label="' + esc(label + ' · ' + (person.name || 'Neue Person')) +
     '"' + (person.id !== 'new' && key === 'name' ? ' required' : '') +
@@ -897,7 +1363,7 @@ function peopleConfig() {
     '<th scope="col">Entfernen</th></tr></thead><tbody>' + rows +
     '<tr>' + cells({id:'new'}) + '<td>–</td></tr></tbody></table></div>' +
     '<label class="config-import">Personen per CSV importieren<input type="file" name="peopleCsv" accept=".csv,text/csv" aria-describedby="people-csv-help"></label>' +
-    '<small id="people-csv-help">Name ist Pflicht. Optionale Spalten sind Grad, Funktion, Stao, Kommentar und Zug.</small>' +
+    '<small id="people-csv-help">Name ist Pflicht. Optionale Spalten sind Grad, Funktion, Einteilung und Zug. Einteilung: z. B. Patr 12, Patr 34, ZTrupp.</small>' +
     '<button class="primary">Personenliste speichern</button></form>';
 }
 
@@ -1006,18 +1472,20 @@ async function saveTrainingCatalog(form, fields, read) {
       updated.push({id:crypto.randomUUID(), title, active:!enabled || yes.includes(enabled)});
     }
   }
+  if (!await persistConfiguration('training', updated)) return;
   data.lessonCatalog = updated;
   save(imported.length ? imported.length + ' CSV-Datensätze verarbeitet.' : 'Ausbildungsinhalte für alle Züge gespeichert.');
 }
 
 async function savePeopleConfig(form, fields, read) {
+  if (peopleBusy) return;
   const unit = editUnit();
   if (!unit) return;
   const imported = await readConfigCsv(form, fields.get('peopleCsv'));
   if (!imported || !form.isConnected || unit !== editUnit()) return;
   const previous = data.people.filter(person => person.unit === unit);
   const checked = new Set(fields.getAll('removePerson'));
-  const columns = personColumns.slice(1);
+  const columns = peopleConfigColumns();
   const fromForm = id => Object.fromEntries(columns.map(([key]) => [key, read('roster-' + id + '-' + key)]));
   const updated = previous.filter(person => !checked.has(person.id)).map(person => ({...person, ...fromForm(person.id)}));
   const newPerson = fromForm('new');
@@ -1045,6 +1513,14 @@ async function savePeopleConfig(form, fields, read) {
     if (matches.length) Object.assign(matches[0], values);
     else updated.push({id:crypto.randomUUID(), unit, rank:'', role:'', comment:'', location:defaultLocation, ...values});
   }
+  if (serverMode) {
+    const changed = updated.filter(person => {
+      const old = previous.find(item => item.id === person.id);
+      return !old || columns.some(([key]) => old[key] !== person[key]);
+    });
+    const deleted = previous.filter(person => checked.has(person.id)).map(({id, version}) => ({id, version}));
+    if (!await persistPeople(form, changed, deleted)) return;
+  }
   for (const vehicle of data.vehicles.filter(vehicle => vehicle.unit === unit)) {
     for (const field of vehicleCrewKeys) {
       const member = vehicleCrewMember(previous, vehicle[field]);
@@ -1053,15 +1529,99 @@ async function savePeopleConfig(form, fields, read) {
       vehicle.updatedAt = new Date().toISOString();
     }
   }
-  data.people = [...data.people.filter(person => person.unit !== unit), ...updated];
+  if (!serverMode) data.people = [...data.people.filter(person => person.unit !== unit), ...updated];
   personEditing = '';
-  save(imported.length ? imported.length + ' CSV-Datensätze verarbeitet.' : 'Personenliste gespeichert.', unit);
+  save(imported.length ? imported.length + ' CSV-Datensätze verarbeitet.' : 'Personenliste gespeichert.', unit, form.isConnected);
+}
+
+let peopleBusy = false;
+
+async function peopleRequest(method = 'GET', payload) {
+  const token = document.cookie.split('; ').find(part => part.startsWith('csrftoken='))?.slice(10);
+  const response = await fetch('/api/people/', {
+    method,
+    headers: method === 'GET' ? {} : {'Content-Type': 'application/json', 'X-CSRFToken': token || ''},
+    body: payload ? JSON.stringify(payload) : undefined
+  });
+  if (!response.ok) {
+    const details = await response.json().catch(() => ({}));
+    throw new Error(details.error || 'Personenliste konnte nicht geladen oder gespeichert werden (' + response.status + ').');
+  }
+  return response.json();
+}
+
+async function persistPeople(form, changes, deletes = []) {
+  if (peopleBusy) return false;
+  if (!changes.length && !deletes.length) return true;
+  peopleBusy = true;
+  const buttons = [...form.querySelectorAll('button')];
+  buttons.forEach(button => button.disabled = true);
+  try {
+    data.people = await peopleRequest('POST', {changes, deletes});
+    return true;
+  } catch (error) {
+    notice.textContent = error.message + ' Deine Eingaben wurden nicht gespeichert und bleiben im Formular erhalten.';
+    return false;
+  } finally {
+    peopleBusy = false;
+    buttons.forEach(button => button.disabled = false);
+  }
+}
+
+async function savePersonStatus(form, person, values) {
+  if (serverMode) {
+    if (!await persistPeople(form, [{...person, ...values}])) return;
+  } else {
+    Object.assign(person, values);
+  }
+  personEditing = '';
+  save('Personenstatus gespeichert.', person.unit, false);
+  if (form.isConnected) {
+    refreshPersonStatus();
+    refreshStatusOverview();
+  }
+}
+
+function requestVoteCount(request) {
+  return serverMode ? request.voteCount || 0 : new Set(request.voters || []).size;
+}
+
+function requestVoted(request) {
+  return serverMode ? Boolean(request.voted) : (request.voters || []).includes(accountKey());
+}
+
+async function mutateRequests(payload) {
+  if (requestBusy) return false;
+  requestBusy = true;
+  try {
+    data.requests = await sharedRequest('/api/requests/', 'POST', payload);
+    return true;
+  } catch (error) {
+    notice.textContent = error.message + ' Deine Eingaben wurden nicht gespeichert.';
+    return false;
+  } finally { requestBusy = false; }
+}
+
+async function voteRequest(id) {
+  if (!['kp', 'zug', 'admin'].includes(view)) return;
+  const request = data.requests.find(item => item.id === id);
+  if (!request) return;
+  const voted = !requestVoted(request);
+  if (serverMode) {
+    if (!await mutateRequests({action:'vote', id, voted})) return;
+  } else {
+    const voters = new Set(request.voters || []);
+    if (voted) voters.add(accountKey()); else voters.delete(accountKey());
+    request.voters = [...voters];
+  }
+  save(voted ? 'Stimme gespeichert.' : 'Stimme zurückgezogen.');
 }
 
 function featureRequests(admin = false) {
-  const records = data.requests.slice().reverse().map(request => '<li class="record"><strong>' +
+  const records = (serverMode ? data.requests : data.requests.slice().reverse()).map(request => '<li class="record"><strong>' +
     esc(request.title) + '</strong><p class="record-meta">' + esc(request.author + ' · ' + request.state) + '</p>' +
     '<p class="preserve-lines">' + esc(request.description) + '</p>' +
+    '<div class="vote-controls"><strong>' + requestVoteCount(request) + ' Stimmen</strong><button type="button" class="secondary" data-vote-request="' + esc(request.id) + '" aria-pressed="' + requestVoted(request) + '">' + (requestVoted(request) ? 'Stimme zurückziehen' : 'Dafür stimmen') + '</button></div>' +
     (admin ? '<form class="inline form" data-request-state="' + esc(request.id) + '">' +
       '<label>Status<select name="state">' + options(requestStates, request.state) + '</select></label>' +
       '<button class="secondary">Status speichern</button></form>' : '') + '</li>').join('');
@@ -1070,6 +1630,22 @@ function featureRequests(admin = false) {
     '<label>Was soll die App können?<textarea name="description" required rows="4" maxlength="1000"></textarea></label>' +
     '<button class="primary">Vorschlag erfassen</button></form>' +
     (records ? '<ul class="record-list">' + records + '</ul>' : '<p class="empty">Es sind noch keine Vorschläge erfasst.</p>');
+}
+
+function companySettingsForm() {
+  if (view !== 'kp') return '';
+  const settings = companyConfig();
+  return '<fieldset><legend>Kp-Einstellungen</legend>' +
+    '<label>Personenstatus und Farbe<textarea name="statusOptions" rows="8" required>' +
+      esc(settings.statusOptions.map(item => item.name + ' | ' + item.color).join('\n')) + '</textarea></label>' +
+    '<small>Ein Status pro Zeile: Name | green, yellow oder red. Eigene Status können ergänzt werden.</small>' +
+    '<label><input type="checkbox" name="staleWarningEnabled"' + (settings.staleWarningEnabled ? ' checked' : '') +
+      '>Gelbe Warnung bei veralteten Daten aktivieren</label>' +
+    '<label>Zeit bis zur Warnung (Minuten)<input type="number" name="staleWarningMinutes" min="1" max="525600" required value="' +
+      settings.staleWarningMinutes + '"></label>' +
+    Object.entries(settings.todoTimes).map(([name, time]) => '<label>' + esc(name) +
+      '<input type="time" name="preset-' + esc(name) + '" required value="' + esc(time) + '"></label>').join('') +
+    '<small>Zeitvorlagen gelten für neue Zuweisungen. Bereits terminierte Aufgaben behalten ihre Zeit.</small></fieldset>';
 }
 
 function config() {
@@ -1092,7 +1668,7 @@ function config() {
     '<label>Warnschwelle für Tank, Munition und Material (%)<input type="number" name="vehicleWarningThreshold"' +
     ' min="0" max="100" step="1" required value="' + vehicleWarningThreshold() + '" aria-describedby="vehicle-warning-help"></label>' +
     '<small id="vehicle-warning-help">Werte bis und mit dieser Schwelle werden rot markiert.</small>' +
-    missionSettings + statusSettings + '<button class="primary">Einstellungen speichern</button></form>';
+    companySettingsForm() + missionSettings + statusSettings + '<button class="primary">Einstellungen speichern</button></form>';
 }
 
 const settingsSections = [
@@ -1131,7 +1707,7 @@ function missionDestination(entry) {
 }
 
 function visibleEntry(entry, kp) {
-  if (kp) return true;
+  if (kp || matrixCategory(entry) === 'Führung' || entry.createdBy === accountKey()) return true;
   if (entry.kind === 'vorhaben') return missionDestination(entry) === previewUnit;
   return !entry.unit || entry.unit === previewUnit;
 }
@@ -1200,6 +1776,7 @@ function missionForm(entry, date, placement) {
       '<option value="">Verantwortlich auswählen</option>' + responsible + '</select></label>' : '') +
     matrixLineField(lineUnit, matrixFormLine(entry, category, placement), selectedUnit === 'TaskForce',
       view === 'zug' ? 'Verantwortlich' : 'Verantwortliche Linie') +
+    '<label>Andere Verantwortlichkeit (optional)<input name="customResponsible" maxlength="120" value="' + esc(entry?.customResponsible) + '"></label>' +
     '<label>Status<select name="missionState" required>' + options(missionStates, missionStatus(entry)) + '</select></label>' +
     resources.slice(0, 2).join('') + '<fieldset class="mission-personnel mission-wide"><legend>Personal</legend>' +
     resources.slice(2, 5).join('') + '</fieldset>' + resources[5] +
@@ -1226,8 +1803,7 @@ function entryForm(entry, block, date, category, placement) {
     '<label>Ende<input type="text" name="end" inputmode="text" maxlength="5" placeholder="HH:MM" required value="' +
     esc(entry?.end || (start === undefined ? '' : clockTime(Math.min(start + 30, 1440)))) + '"></label></div>' +
     '<label>Status<select name="entryState" required>' + options(missionStates, missionStatus(entry)) + '</select></label>' +
-    (view === 'zug' ? '<input type="hidden" name="owner" value="' + esc(owner || unit) + '">' :
-      '<label>Verantwortlich<input name="owner" required value="' + esc(owner) + '"></label>') +
+    '<label>Verantwortlich<input name="owner" required maxlength="120" value="' + esc(owner || unit) + '"></label>' +
     matrixLineField(unit, matrixFormLine(entry, category, placement), false,
       view === 'zug' ? 'Verantwortlich' : 'Verantwortliche Linie') +
     '<label>Details<textarea name="details" rows="4" maxlength="1000">' + esc(entry?.details) + '</textarea></label>' +
@@ -1238,6 +1814,8 @@ function entryForm(entry, block, date, category, placement) {
 }
 
 function canEditEntry(entry) {
+  if (entry.todoId) return false;
+  if (matrixCategory(entry) === 'Führung') return view === 'kp';
   if (entry.kind === 'vorhaben') {
     if (view !== 'kp' && view !== 'zug') return false;
     return [entry.createdBy, missionDestination(entry)].includes(accountKey()) ||
@@ -1289,7 +1867,7 @@ function matrixCategory(entry) {
 
 function matrixCategoryField(category) {
   return '<label>Kategorie<select name="category" required>' +
-    options(Object.keys(matrixCategories), category) + '</select></label>';
+    options(Object.keys(matrixCategories).filter(key => view === 'kp' || key !== 'Führung'), category) + '</select></label>';
 }
 const dayFormat = new Intl.DateTimeFormat('de-CH', {weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC'});
 const dayHours = Array.from({length: 24}, (_, hour) => '<span>' + clockTime(hour * 60) + '</span>').join('');
@@ -1322,7 +1900,7 @@ function matrixEntryTimes(entry) {
   const date = entry.date || data.matrixBaseDate;
   return {
     start:matrixDayStart(date) + minutes(entry.start),
-    end:matrixDayStart(entry.kind === 'vorhaben' ? entry.endDate || date : date) + minutes(entry.end)
+    end:matrixDayStart(entry.endDate || date) + minutes(entry.end)
   };
 }
 
@@ -1383,7 +1961,8 @@ function blueMatrixLanes(unit) {
   return [...lanes, ...extra.slice(standard.length)];
 }
 
-function canRenameMatrixLane(unit) {
+function canRenameMatrixLane(unit, category) {
+  if (category === 'Führung') return view === 'kp';
   return view === 'kp' || (view === 'zug' && unit === editUnit());
 }
 
@@ -1409,20 +1988,28 @@ function matrixLaneTitle(category, unit, lane) {
 function matrixLaneName(category, unit, lane) {
   const fallback = matrixLaneDefault(category, unit, lane) || 'Zeitblöcke';
   const value = matrixLaneTitle(category, unit, lane) || fallback;
-  if (!canRenameMatrixLane(unit)) return '<strong>' + esc(value) + '</strong>';
+  if (!canRenameMatrixLane(unit, category)) return '<strong>' + esc(value) + '</strong>';
   return '<input class="matrix-lane-title" type="text" maxlength="64" data-matrix-lane-name data-category="' +
     esc(category) + '" data-unit="' + esc(unit) + '" data-lane="' + esc(lane) + '" value="' + esc(value) +
     '" aria-label="' + esc('Zeilenname für ' + unit + ' · ' + fallback) + '">';
 }
 
-function renameMatrixLane(field) {
+async function renameMatrixLane(field) {
   const {category, unit, lane} = field.dataset;
   const fallback = Object.hasOwn(matrixCategories, category) && matrixLaneDefault(category, unit, lane);
-  if (!fallback || !canRenameMatrixLane(unit)) return;
+  if (!fallback || !canRenameMatrixLane(unit, category)) return;
   const key = matrixLaneNameKey(category, unit, lane);
   const title = field.value.trim().slice(0, 64) || fallback;
   field.value = title;
   if (title === (data.matrixLaneNames[key] || fallback)) return;
+  if (serverMode) {
+    const layout = currentMatrixLayout(category, unit);
+    if (title === fallback) delete layout.names[lane];
+    else layout.names[lane] = title;
+    if (!await persistPlanning('layout', layout)) return;
+    save('Zeilenname gespeichert.', undefined, false);
+    return;
+  }
   if (title === fallback) delete data.matrixLaneNames[key];
   else data.matrixLaneNames[key] = title;
   save('Zeilenname gespeichert.', undefined, false);
@@ -1472,7 +2059,7 @@ function matrixLineOptions(lines, selected) {
 }
 
 function matrixLineField(unit, selected, offerTaskForce = false, label = 'Verantwortliche Linie') {
-  const lines = matrixResponsibleLines(unit, offerTaskForce);
+  const lines = matrixResponsibleLines(unit, offerTaskForce).filter(line => view === 'kp' || line.category !== 'Führung');
   return '<label data-matrix-line-field' + (lines.length ? '' : ' hidden') +
     '>' + label + '<select name="responsibleLine" data-responsible-line data-line-unit="' + esc(unit) + '"' +
     (lines.length ? '' : ' disabled') +
@@ -1486,14 +2073,14 @@ function updateMissionLineField(form) {
   const unit = taskForce ? (view === 'zug' ? editUnit() : owner?.dataset.ownerUnit || '') : missionUnit;
   const select = form.elements.namedItem('responsibleLine');
   const previous = select.dataset.lineUnit === unit ? select.value : '';
-  const lines = matrixResponsibleLines(unit, taskForce);
+  const lines = matrixResponsibleLines(unit, taskForce).filter(line => view === 'kp' || line.category !== 'Führung');
   select.dataset.lineUnit = unit;
   select.innerHTML = matrixLineOptions(lines, previous);
   select.closest('[data-matrix-line-field]').hidden = select.disabled = !lines.length;
 }
 
 function resolveMatrixLine(value, unit, offerTaskForce = false) {
-  return value ? matrixResponsibleLines(unit, offerTaskForce).find(line => matrixLineValue(line) === value) : undefined;
+  return value ? matrixResponsibleLines(unit, offerTaskForce).filter(line => view === 'kp' || line.category !== 'Führung').find(line => matrixLineValue(line) === value) : undefined;
 }
 
 function matrixFormLine(entry, category, placement) {
@@ -1520,7 +2107,7 @@ function matrixBlueLanes(rows, kp) {
 function matrixTimeline(kp) {
   const start = matrixDayStart(matrixDate);
   const end = start + matrixDayCount * 1440;
-  const entries = data.entries.filter(entry => visibleEntry(entry, kp)).map(entry => ({entry, ...matrixEntryTimes(entry)}))
+  const entries = allMatrixEntries().filter(entry => visibleEntry(entry, kp)).map(entry => ({entry, ...matrixEntryTimes(entry)}))
     .filter(row => row.start < end && row.end > start).sort((a, b) => a.start - b.start);
   const ruler = Array.from({length:matrixDayCount}, (_, offset) => {
     const date = matrixDayDate(offset);
@@ -1533,12 +2120,12 @@ function matrixTimeline(kp) {
       const rows = entries.filter(({entry}) => matrixCategory(entry) === category);
       const unitTracks = category === 'BLAU' ? matrixBlueLanes(rows, kp) : '';
       const generalRows = category === 'BLAU' ? rows.filter(({entry}) => !units.includes(matrixEntryUnit(entry))) : rows;
-      const categoryUnits = kp ? missionUnits : [previewUnit, 'Kp Kdt'];
+      const categoryUnits = kp || category === 'Führung' ? missionUnits : [previewUnit, 'Kp Kdt'];
       const hasExtraLane = entry => categoryMatrixLanes(category, matrixEntryUnit(entry) || 'Kp Kdt')
         .some(lane => lane.id === assignedMatrixLane(entry));
       const regular = generalRows.filter(({entry}) => assignedMatrixLane(entry) !== 'taskforce' && !hasExtraLane(entry));
       const taskForce = generalRows.filter(({entry}) => assignedMatrixLane(entry) === 'taskforce');
-      const destinations = category === 'BLAU' ? [] : (kp ? units : [previewUnit])
+      const destinations = category === 'BLAU' ? [] : (kp || category === 'Führung' ? units : [previewUnit])
         .filter(unit => hasMatrixTaskForce(category, unit));
       const taskForceTracks = destinations.map(unit => continuousMatrixLane(
         taskForce.filter(({entry}) => matrixEntryUnit(entry) === unit), category, 'taskforce',
@@ -1546,13 +2133,13 @@ function matrixTimeline(kp) {
       const extraTracks = categoryUnits.flatMap(unit => categoryMatrixLanes(category, unit).map(lane => {
         const assigned = generalRows.filter(({entry}) => (matrixEntryUnit(entry) || 'Kp Kdt') === unit &&
           assignedMatrixLane(entry) === lane.id);
-        return !kp && unit === 'Kp Kdt' && !assigned.length ? '' :
+        return !kp && category !== 'Führung' && unit === 'Kp Kdt' && !assigned.length ? '' :
           continuousMatrixLane(assigned, category, color, matrixLaneName(category, unit, lane.id) +
             '<small>' + unitMark(unit) + '</small>', unit, lane.id);
       })).join('');
       const regularLabel = category === 'Andere' ? matrixLaneName(category, accountKey(), 'general') :
         '<span class="matrix-lane-name">Zeitblöcke</span>';
-      const addLine = kp && category === 'BLAU' ? '' : '<button type="button" class="secondary" data-add-matrix-line="' +
+      const addLine = (kp && category === 'BLAU') || (category === 'Führung' && !kp) ? '' : '<button type="button" class="secondary" data-add-matrix-line="' +
         esc(category) + '">+ Zeile</button>';
       return '<section class="matrix-category" data-category="' + esc(category) + '"><div class="matrix-category-head"><h3>' +
         esc(category) + '</h3>' + addLine + '</div>' + unitTracks + (regular.length || !unitTracks ?
@@ -1601,6 +2188,7 @@ async function missionFileStore(mode, operation) {
 }
 
 async function removeMissionFiles(files) {
+  if (serverMode) return;
   if (!files.length) return;
   const used = new Set([...data.entries.flatMap(entry => entry.attachments ?? []), ...(matrixClipboard?.attachments ?? [])]
     .map(file => file.id));
@@ -1621,6 +2209,13 @@ async function downloadMissionFile(button) {
   if (!entry || !visibleEntry(entry, view === 'kp')) return;
   const file = entry.attachments?.find(candidate => candidate.id === button.dataset.missionDownload);
   if (!file) return;
+  if (serverMode) {
+    const link = document.createElement('a');
+    link.href = '/api/planning/attachments/' + encodeURIComponent(file.id) + '/';
+    link.download = file.name;
+    document.body.append(link); link.click(); link.remove();
+    return;
+  }
   try {
     const contents = await missionFileStore('readonly', store => store.get(file.id));
     if (!contents) throw new Error();
@@ -1687,9 +2282,12 @@ async function submitMission(form, fields, read) {
     return;
   }
   const previousResponsible = existing && missionDestination(existing) === destination ? existing.responsible : '';
-  const responsible = namedOwner || {name:line?.name || line?.title || previousResponsible || destination, unit:destination};
+  const customResponsible = read('customResponsible');
+  if (customResponsible.length > 120) return;
+  const responsible = customResponsible ? {name:customResponsible, unit:destination} :
+    namedOwner || {name:line?.name || line?.title || previousResponsible || destination, unit:destination};
   const category = line?.category || read('category') || matrixCategory(existing);
-  if (!Object.hasOwn(matrixCategories, category)) return;
+  if (!Object.hasOwn(matrixCategories, category) || (category === 'Führung' && view !== 'kp')) return;
   const removed = new Set(fields.getAll('removeAttachment'));
   const previous = existing?.attachments ?? [];
   const uploads = fields.getAll('attachments').filter(file => file.name);
@@ -1698,12 +2296,24 @@ async function submitMission(form, fields, read) {
     kind:'vorhaben', title, date, endDate, start, end, missionUnit, missionState, category, laneId:line?.lane || '',
     unit:destination === 'Kp Kdt' ? '' : destination,
     block:destination === 'Kp Kdt' ? 'Allgemein' : 'Züge',
-    responsible:responsible.name, responsibleUnit:responsible.unit, owner:responsible.name,
+    customResponsible, responsible:responsible.name, responsibleUnit:responsible.unit, owner:responsible.name,
     createdBy:existing?.createdBy || (existing?.block === 'Allgemein' ? 'Kp Kdt' : existing?.unit) || creator,
     details:read('details'), resources:Object.fromEntries(missionResources.map(([key]) => [key, read(key)])),
     attachments:[...previous.filter(file => !removed.has(file.id)), ...added]
   };
   error.textContent = '';
+  if (serverMode) {
+    if (uploads.length > 10 || uploads.some(file => file.size > 10_000_000) ||
+        uploads.reduce((total, file) => total + file.size, 0) > 25_000_000 || values.attachments.length > 10) {
+      error.textContent = 'Maximal 10 Anhänge, je höchstens 10 MB und zusammen höchstens 25 MB pro Anfrage.';
+      return;
+    }
+    const value = {...existing, ...values, id: existing?.id || crypto.randomUUID()};
+    if (!await persistPlanning('entry', value, {form, uploads: uploads.map((file, index) => ({id:added[index].id, file}))})) return;
+    moveMatrixToEntry(date);
+    save('Mission gespeichert.', values.unit, form.isConnected);
+    return;
+  }
   if (uploads.length) {
     form.dataset.saving = 'true';
     const submit = form.querySelector('button.primary');
@@ -1747,7 +2357,7 @@ let matrixDrag;
 let ignoreMatrixClickUntil = 0;
 
 function selectedMatrixEntry() {
-  return data.entries.find(entry => entry.id === matrixSelection && visibleEntry(entry, view === 'kp'));
+  return allMatrixEntries().find(entry => entry.id === matrixSelection && visibleEntry(entry, view === 'kp'));
 }
 
 function matrixEditControls() {
@@ -1821,7 +2431,8 @@ function matrixMoveRange(entry, start) {
 }
 
 function matrixTrackWritable(target) {
-  return target && Object.hasOwn(matrixCategories, target.category) &&
+  return (view === 'kp' || view === 'zug') && target && Object.hasOwn(matrixCategories, target.category) &&
+    (target.category !== 'Führung' || view === 'kp') &&
     (!target.unit || view === 'kp' || target.unit === editUnit());
 }
 
@@ -1838,8 +2449,11 @@ function arrangeMatrixEntry(entry, target) {
   if (!keepLane) entry.laneId = target.lane || (entry.missionUnit === 'TaskForce' ? 'main' : '');
 }
 
-function duplicateMatrixEntry(source, range, target) {
+async function duplicateMatrixEntry(source, range, target) {
+  if (source.todoId || (target && !matrixTrackWritable(target)) ||
+      (view !== 'kp' && (target?.category || matrixCategory(source)) === 'Führung')) return;
   const duplicate = {...structuredClone(source), id:crypto.randomUUID(), createdBy:accountKey()};
+  delete duplicate.version;
   arrangeMatrixEntry(duplicate, target);
   if (view === 'zug' && duplicate.kind !== 'vorhaben' && duplicate.unit !== editUnit()) {
     duplicate.unit = editUnit();
@@ -1847,7 +2461,9 @@ function duplicateMatrixEntry(source, range, target) {
     duplicate.laneId = '';
   }
   setMatrixTimes(duplicate, range.start, range.end);
-  data.entries.push(duplicate);
+  if (serverMode) {
+    if (!await persistPlanning('entry', duplicate)) return;
+  } else data.entries.push(duplicate);
   matrixSelection = duplicate.id;
   matrixTarget = undefined;
   moveMatrixToEntry(duplicate.date);
@@ -1856,7 +2472,7 @@ function duplicateMatrixEntry(source, range, target) {
 
 function copyMatrixEntry() {
   const entry = selectedMatrixEntry();
-  if (!entry) return false;
+  if (!entry || entry.todoId) return false;
   const previous = matrixClipboard?.attachments ?? [];
   matrixClipboard = structuredClone(entry);
   removeMissionFiles(previous);
@@ -1878,9 +2494,19 @@ function pasteMatrixEntry() {
   return true;
 }
 
-function addMatrixLane(category) {
-  if (!Object.hasOwn(matrixCategories, category) || (view !== 'zug' && view !== 'kp')) return;
+async function addMatrixLane(category) {
+  if (!Object.hasOwn(matrixCategories, category) || (view !== 'zug' && view !== 'kp') ||
+      (category === 'Führung' && view !== 'kp')) return;
   const unit = accountKey();
+  if (serverMode) {
+    if (category === 'BLAU' && view !== 'zug') return;
+    const layout = currentMatrixLayout(category, unit);
+    if (category === 'BLAU') layout.lanes = blueMatrixLanes(unit).slice(1);
+    layout.lanes.push({id:crypto.randomUUID(), title:'Linie ' + (layout.lanes.length + 2)});
+    if (!await persistPlanning('layout', layout)) return;
+    save('Linie in ' + category + ' hinzugefügt.', editUnit());
+    return;
+  }
   if (category === 'BLAU') {
     if (view !== 'zug') return;
     const lanes = blueMatrixLanes(unit).slice(1);
@@ -1930,7 +2556,7 @@ content.addEventListener('dblclick', event => {
   if (section !== 'matrix' || performance.now() < ignoreMatrixClickUntil) return;
   const bar = event.target.closest('[data-open-entry]');
   if (bar) {
-    const entry = data.entries.find(item => item.id === bar.dataset.openEntry && visibleEntry(item, view === 'kp'));
+    const entry = allMatrixEntries().find(item => item.id === bar.dataset.openEntry && visibleEntry(item, view === 'kp'));
     if (entry) openEntryDialog(entry, entry.block);
     return;
   }
@@ -1964,7 +2590,7 @@ content.addEventListener('pointerdown', event => {
   if (matrixContext && !event.target.closest('[data-matrix-context]')) closeMatrixContext();
   const button = event.target.closest('[data-open-entry].movable');
   if (!button || !event.isPrimary || event.button !== 0) return;
-  const entry = data.entries.find(candidate => candidate.id === button.dataset.openEntry);
+  const entry = allMatrixEntries().find(candidate => candidate.id === button.dataset.openEntry);
   if (!entry || !canEditEntry(entry)) return;
   const track = button.closest('[data-matrix-track]');
   const origin = matrixPoint(track, event.clientX);
@@ -2008,7 +2634,7 @@ content.addEventListener('pointermove', event => {
   drag.button.style.width = (right - left) / (span / 100) + '%';
 });
 
-function finishMatrixDrag(event) {
+async function finishMatrixDrag(event) {
   if (!matrixDrag || matrixDrag.id !== event.pointerId) return;
   const drag = matrixDrag;
   matrixDrag = null;
@@ -2023,8 +2649,10 @@ function finishMatrixDrag(event) {
   }
   const placementChanged = drag.target && (drag.target.category !== drag.origin.category || drag.target.lane !== drag.origin.lane);
   if (!placementChanged && drag.next.start === drag.range.start && drag.next.end === drag.range.end) return;
-  setMatrixTimes(drag.entry, drag.next.start, drag.next.end);
-  if (placementChanged) arrangeMatrixEntry(drag.entry, drag.target);
+  const next = serverMode ? structuredClone(drag.entry) : drag.entry;
+  setMatrixTimes(next, drag.next.start, drag.next.end);
+  if (placementChanged) arrangeMatrixEntry(next, drag.target);
+  if (serverMode && !await persistPlanning('entry', next)) return;
   save(drag.edge ? 'Blockdauer angepasst.' : 'Block verschoben.', drag.entry.unit);
 }
 
@@ -2049,6 +2677,7 @@ const mapReference = {layer:'GRID',kind:'room',feature:{geometry:{type:'Point',c
 let adminMap, mapOverlay, mapDraft, mapHandles, mapCamera;
 const swisstopoStorageKey = '3pdf-swisstopo-layers';
 const swisstopoTileLayers = new Map();
+const swisstopoLoading = new Map();
 const swisstopoLayers = loadSwisstopoLayers();
 let swisstopoWmtsCatalogue;
 let geometryEdit;
@@ -2072,7 +2701,7 @@ function activeMapLayer() {
 }
 
 function mapLayers() {
-  return Object.keys(layerColors).filter(layer => view === 'kp' ? !layer.startsWith('my') : !companyLayers.includes(layer));
+  return Object.keys(layerColors).filter(layer => view !== 'kp' || !layer.startsWith('my'));
 }
 
 function mapObjectLayer(object) {
@@ -2176,7 +2805,7 @@ function visibleMapObjects() {
     if (['GRID', 'General', 'BLEM'].includes(source) || writable.includes(source)) return true;
     const [layer, unit] = source.split(':');
     if (layer === 'kadas') return unit === 'General' || unit === editUnit() || (view === 'kp' && units.includes(unit));
-    return view === 'kp' && ['myRED', 'myBlue'].includes(layer) && units.includes(unit);
+    return ['kp', 'zug'].includes(view) && ['myRED', 'myBlue'].includes(layer) && units.includes(unit);
   });
 }
 
@@ -2196,11 +2825,12 @@ function visibleMapEntries() {
     }
     const source = mapObjectLayer(object);
     const [layer, unit] = source.split(':');
-    if (view === 'kp' && unit) {
+    const editable = writable.includes(source);
+    const ownVisible = editable && layerIsVisible(layer);
+    if (unit && ['myRED', 'myBlue'].includes(layer) && !ownVisible) {
       const aggregate = layer === 'myRED' ? 'RED' : 'BLUE';
       if (layerIsVisible(aggregate)) entries.push({object, layer:aggregate, unit, editable:false});
     }
-    const editable = writable.includes(source);
     if ((!unit || editable) && layerIsVisible(layer)) entries.push({object, layer, unit, editable});
   }
   return entries;
@@ -2246,6 +2876,19 @@ function parseSwisstopoUrl(value) {
   if (url.protocol !== 'https:' || url.port || url.username || url.password) {
     throw new Error('Verwende einen öffentlichen HTTPS-Link von geo.admin.ch.');
   }
+  if (url.hostname === 's.geo.admin.ch') {
+    if (!/^\/[a-z0-9_-]{1,64}$/i.test(url.pathname)) throw new Error('Der Swisstopo-Kurzlink ist ungültig.');
+    return [{key:url.origin + url.pathname, kind:'shortlink'}];
+  }
+  const drawing = (value, visible = true, opacity = 1) => {
+    const source = new URL(value);
+    if (source.protocol !== 'https:' || source.hostname !== 'public.geo.admin.ch' || source.port || source.username || source.password ||
+        !/^\/api\/kml\/files\/[a-z0-9_-]{1,128}$/i.test(source.pathname) || source.search || source.hash) {
+      throw new Error('Unterstützt werden öffentliche Zeichnungen von public.geo.admin.ch.');
+    }
+    return {key:source.href, kind:'kml', layer:'Swisstopo-Zeichnung', visible, opacity};
+  };
+  if (url.hostname === 'public.geo.admin.ch') return [drawing(url.href)];
   const wms = (layer, time, lang, visible = true, opacity = 1) => {
     if (!/^ch\.[a-z0-9._-]+$/i.test(layer)) throw new Error('Der Link muss eine offizielle Layer-ID enthalten.');
     if (time && !/^(current|\d{4}(?:-\d{2}(?:-\d{2})?)?)$/.test(time)) throw new Error('Die Zeitangabe im Layer-Link ist ungültig.');
@@ -2259,12 +2902,15 @@ function parseSwisstopoUrl(value) {
     const selected = query.get('layers') || query.get('bgLayer');
     const selections = selected?.split(';').filter(Boolean);
     if (!selections?.length || selected === 'voidLayer') throw new Error('Wähle zuerst einen Layer in map.geo.admin.ch aus.');
+    if (selections.length > 40) throw new Error('Ein Kartenlink darf höchstens 40 Layer enthalten.');
     return selections.map(selection => {
       const [identifier, visibility, alpha] = selection.split(',');
-      const [layer, modifier] = identifier.split('@');
-      const time = modifier?.startsWith('year=') ? modifier.slice(5) : query.get('timeSlider');
+      const [layer, ...modifiers] = identifier.split('@');
+      const year = modifiers.find(modifier => modifier.startsWith('year='));
+      const time = year ? year.slice(5) : query.get('timeSlider');
       const opacity = alpha === undefined || alpha === '' ? 1 : Number(alpha);
       if (!Number.isFinite(opacity) || opacity < 0 || opacity > 1) throw new Error('Die Transparenz im Layer-Link ist ungültig.');
+      if (layer.startsWith('KML|')) return drawing(layer.slice(4), visibility !== 'f', opacity);
       return {...wms(layer, time, query.get('lang'), visibility !== 'f', opacity), viewer:true};
     });
   }
@@ -2283,7 +2929,43 @@ function parseSwisstopoUrl(value) {
     const key = url.origin + '/1.0.0/' + layer + '/default/' + time + '/3857/{z}/{x}/{y}.' + format.toLowerCase();
     return [{key, layer, time:time === 'current' ? null : time, kind:'xyz', visible:true, opacity:1}];
   }
-  throw new Error('Unterstützt werden Links von map.geo.admin.ch, wms.geo.admin.ch und wmts.geo.admin.ch.');
+  throw new Error('Unterstützt werden Swisstopo-Kurzlinks, Kartenlinks, öffentliche Zeichnungen sowie WMS- und WMTS-Links von geo.admin.ch.');
+}
+
+async function readSwisstopoUrl(value) {
+  const entries = parseSwisstopoUrl(value);
+  if (entries[0]?.kind !== 'shortlink') return entries;
+  let target;
+  if (serverMode) {
+    target = (await sharedRequest('/api/map/swisstopo/?url=' + encodeURIComponent(entries[0].key))).url;
+  } else {
+    try {
+      const response = await fetch(entries[0].key + '?redirect=false', {credentials:'omit', redirect:'error', signal:AbortSignal.timeout(10000)});
+      if (!response.ok) throw new Error();
+      target = (await response.json()).url;
+    } catch {
+      throw new Error('Der Kurzlink konnte in der lokalen Vorschau nicht aufgelöst werden. Verwende die Serveransicht oder kopiere die vollständige Adresse aus map.geo.admin.ch.');
+    }
+  }
+  const url = new URL(target);
+  if (url.hostname !== 'map.geo.admin.ch') throw new Error('Der Kurzlink verweist nicht auf map.geo.admin.ch.');
+  return parseSwisstopoUrl(url.href);
+}
+
+async function loadSwisstopoDrawing(entry) {
+  if (entry.features) return entry;
+  let result;
+  if (serverMode) result = await sharedRequest('/api/map/swisstopo/?url=' + encodeURIComponent(entry.key));
+  else {
+    const response = await fetch(entry.key, {credentials:'omit', redirect:'error', signal:AbortSignal.timeout(10000)});
+    if (!response.ok) throw new Error('Die öffentliche Swisstopo-Zeichnung konnte nicht geladen werden.');
+    const text = await response.text();
+    if (text.length > 5000000) throw new Error('Der KML-Layer ist grösser als 5 MB.');
+    const parsed = parseKadasKml(text, 'Swisstopo-Zeichnung');
+    result = {name:parsed.name, skipped:parsed.skipped, features:{type:'FeatureCollection', features:
+      parsed.records.map(record => ({...record.feature, properties:{name:record.title}}))}};
+  }
+  return {...entry, layer:result.name || entry.layer, features:result.features, skipped:result.skipped || 0};
 }
 
 function getSwisstopoWmtsCatalogue() {
@@ -2316,9 +2998,9 @@ function getSwisstopoWmtsCatalogue() {
 }
 
 async function resolveSwisstopoLayers(layers) {
-  if (!layers.some(entry => entry.viewer)) return layers;
-  const catalogue = await getSwisstopoWmtsCatalogue().catch(() => new Map());
-  return layers.map(entry => {
+  const catalogue = layers.some(entry => entry.viewer) ? await getSwisstopoWmtsCatalogue().catch(() => new Map()) : new Map();
+  return Promise.all(layers.map(async entry => {
+    if (entry.kind === 'kml') return loadSwisstopoDrawing(entry);
     const tile = entry.viewer && catalogue.get(entry.layer);
     if (!tile) return entry;
     const date = !entry.time || entry.time === 'current' ? tile.defaultTime :
@@ -2327,7 +3009,7 @@ async function resolveSwisstopoLayers(layers) {
     const key = 'https://wmts.geo.admin.ch/1.0.0/' + entry.layer + '/default/' + date +
       '/3857/{z}/{x}/{y}.' + tile.imageFormat;
     return {...entry, key, kind:'xyz', time:entry.time || null};
-  });
+  }));
 }
 
 function loadSwisstopoLayers() {
@@ -2338,6 +3020,7 @@ function loadSwisstopoLayers() {
     for (const record of saved) {
       try {
         const [entry] = parseSwisstopoUrl(record.key);
+        if (entry.kind === 'shortlink') continue;
         entry.visible = record.visible !== false;
         if (Number.isFinite(record.opacity) && record.opacity >= 0 && record.opacity <= 1) entry.opacity = record.opacity;
         layers.set(entry.key, entry);
@@ -2370,6 +3053,32 @@ function syncSwisstopoLayers() {
   }
   for (const entry of swisstopoLayers.values()) {
     if (!entry.visible || swisstopoTileLayers.has(entry.key)) continue;
+    if (entry.kind === 'kml') {
+      if (!entry.features) {
+        if (swisstopoLoading.has(entry.key) || entry.error) continue;
+        swisstopoLoading.set(entry.key, loadSwisstopoDrawing(entry).then(resolved => {
+          if (swisstopoLayers.get(entry.key) !== entry) return;
+          Object.assign(entry, resolved);
+          const controls = content.querySelector('[data-swisstopo-layers]');
+          if (controls) controls.innerHTML = swisstopoLayerControls();
+        }).catch(error => {
+          if (swisstopoLayers.get(entry.key) !== entry) return;
+          entry.error = error.message;
+          notice.textContent = error.message;
+        }).finally(() => { swisstopoLoading.delete(entry.key); syncSwisstopoLayers(); }));
+        continue;
+      }
+      const style = feature => {
+        const properties = feature.properties || {};
+        return {color:properties.color || '#154e9d', weight:properties.weight ?? 3,
+          opacity:(properties.opacity ?? 1) * entry.opacity, fillColor:properties.fillColor || properties.color || '#154e9d',
+          fillOpacity:(properties.fillOpacity ?? 0.25) * entry.opacity, fill:properties.fill !== false, stroke:properties.stroke !== false};
+      };
+      const vector = L.geoJSON(entry.features, {style, pointToLayer:(feature, latlng) => L.circleMarker(latlng, {...style(feature), radius:7}),
+        onEachFeature:(feature, shape) => { if (feature.properties?.name) shape.bindTooltip(esc(feature.properties.name), {permanent:true, direction:'top'}); }});
+      swisstopoTileLayers.set(entry.key, vector.addTo(adminMap));
+      continue;
+    }
     const options = {attribution:'© <a href="https://www.geo.admin.ch/">geo.admin.ch</a>',
       opacity:entry.opacity, zIndex:20, maxZoom:20};
     const tiles = entry.kind === 'xyz' ? L.tileLayer(entry.key, options) :
@@ -2396,11 +3105,13 @@ async function addSwisstopoLayers(form) {
   if (submit.disabled) return;
   submit.disabled = true;
   const dialog = form.closest('dialog');
+  const requestedUrl = form.elements.url.value.trim();
   try {
-    const requested = parseSwisstopoUrl(form.elements.url.value.trim());
+    message.textContent = 'Swisstopo-Link wird eingelesen …';
+    const requested = await readSwisstopoUrl(requestedUrl);
     if (requested.some(entry => entry.viewer)) message.textContent = 'Layer werden nachgeschlagen …';
     const resolved = await resolveSwisstopoLayers(requested);
-    if (!dialog.open || !form.isConnected) return;
+    if (!dialog.open || !form.isConnected || form.elements.url.value.trim() !== requestedUrl) return;
     const layers = new Map(resolved
       .filter(entry => !swisstopoLayers.has(entry.key)).map(entry => [entry.key, entry]));
     if (!layers.size) throw new Error('Der Link enthält keinen neuen Layer.');
@@ -2408,6 +3119,14 @@ async function addSwisstopoLayers(form) {
     dialog.close();
     content.querySelector('[data-swisstopo-layers]').innerHTML = swisstopoLayerControls();
     updateSwisstopoLayers(layers.size === 1 ? 'Swisstopo-Layer hinzugefügt.' : layers.size + ' Swisstopo-Layer hinzugefügt.');
+    const bounds = typeof L !== 'undefined' ? L.latLngBounds([]) : null;
+    for (const key of layers.keys()) {
+      const vector = swisstopoTileLayers.get(key);
+      if (vector?.getBounds && vector.getBounds().isValid()) bounds?.extend(vector.getBounds());
+    }
+    if (bounds?.isValid() && adminMap) adminMap.fitBounds(bounds, {padding:[24,24], maxZoom:16});
+    const skipped = [...layers.values()].reduce((sum, entry) => sum + (entry.skipped || 0), 0);
+    if (skipped) notice.textContent += ' Übersprungene, nicht unterstützte KML-Objekte: ' + skipped + '.';
   } catch (error) {
     message.textContent = error.message;
   } finally {
@@ -2447,7 +3166,7 @@ function mapPage() {
     '<h3 id="swisstopo-title">Swisstopo-Layer hinzufügen</h3>' +
     '<button type="button" class="secondary" data-swisstopo-close>Schliessen</button></div>' +
     '<form class="form" data-swisstopo-form><label>Layer-URL<input name="url" type="url" required></label>' +
-    '<p class="muted">Kartenlink von map.geo.admin.ch, WMS-Link mit Layer-ID oder WMTS-Kachel-URL in EPSG:3857.</p>' +
+    '<p class="muted">Swisstopo-Kurzlink (s.geo.admin.ch), Kartenlink, öffentliche Zeichnung, WMS-Link oder WMTS-Kachel-URL in EPSG:3857. Zeichnungen werden schreibgeschützt übernommen.</p>' +
     '<p class="entry-error" role="status" data-swisstopo-message></p>' +
     '<button type="submit" class="primary">Layer hinzufügen</button></form></dialog>';
   return '<h2>Lagekarte</h2><fieldset class="map-layers"><legend>Sichtbare Layer</legend>' + layers +
@@ -2944,6 +3663,10 @@ async function openServerMap() {
 
 async function bootstrapMapSession() {
   if (!serverMode) { render(); return; }
+  preserveBrowserPlanning();
+  data.people = [];
+  data.statusReports = {};
+  data.todos = []; data.entries = []; data.matrixLanes = {}; data.matrixCategoryLanes = {}; data.matrixLaneNames = {};
   try {
     const response=await fetch('/api/session/');
     if (!response.ok) throw new Error();
@@ -2951,13 +3674,31 @@ async function bootstrapMapSession() {
     view=account.role;
     if (account.unit) previewUnit=account.unit;
     data.adminMapObjects=[];
+    data.vehicles = []; data.lessonResults = {}; data.training = []; data.updatedByUnit = {};
+    const [configuration, requests] = await Promise.all([sharedRequest('/api/configuration/'), sharedRequest('/api/requests/')]);
+    data.companyConfig = configuration.company.values;
+    data.lessonCatalog = configuration.training.values;
+    configurationVersions = {company:configuration.company.version, training:configuration.training.version};
+    data.requests = requests;
+    if (view === 'zug' || view === 'kp') {
+      const [people, reports, planning] = await Promise.all([peopleRequest(), statusRequest(), planningRequest()]);
+      data.people = people;
+      data.statusReports = reports;
+      applyPlanningSnapshot(planning);
+      for (const unit of units) {
+        syncReportCollections(unit);
+        const times = [reports[unit]?.updatedAt, ...people.filter(person => person.unit === unit).map(person => person.updatedAt)].filter(Boolean);
+        if (times.length) data.updatedByUnit[unit] = times.sort().at(-1);
+      }
+    }
     const sessionBar=document.querySelector('#session-bar');
     const token=document.cookie.split('; ').find(part=>part.startsWith('csrftoken='))?.slice(10);
     sessionBar.innerHTML='<form action="/logout/" method="post"><input type="hidden" name="csrfmiddlewaretoken" value="'+esc(token)+'"><button class="secondary">Abmelden</button></form>';
     sessionBar.hidden=false;
     render();
-  } catch {
-    content.textContent='Die Anmeldung für 3 PdF konnte nicht geladen werden.';
+  } catch (error) {
+    content.textContent='3 PdF konnte nicht geladen werden. Bitte die Seite erneut laden.';
+    notice.textContent = error.message;
   }
 }
 
@@ -3043,7 +3784,7 @@ content.addEventListener('input', event => {
   document.querySelector('#zoom-value').value = zoom + ' %';
 });
 
-content.addEventListener('click', event => {
+content.addEventListener('click', async event => {
   if (event.target.matches('[data-vehicle-level][data-level-unset]')) {
     updateVehicleLevel(event.target);
     return;
@@ -3060,6 +3801,28 @@ content.addEventListener('click', event => {
     }
     const row=event.target.closest('[data-vehicle-row]');
     if (row) openVehicle(row.dataset.vehicleRow);
+    return;
+  }
+  if (button.dataset.exportTraining) {
+    exportTraining(button.dataset.exportTraining);
+    return;
+  }
+  if (button.dataset.voteRequest) {
+    await voteRequest(button.dataset.voteRequest);
+    return;
+  }
+  if (button.hasAttribute('data-add-vehicle') || button.hasAttribute('data-add-command-vehicle')) {
+    const unit = editUnit();
+    if (!unit) return;
+    const isCommand = button.hasAttribute('data-add-command-vehicle');
+    const fleet = data.vehicles.filter(vehicle => vehicle.unit === unit);
+    const id = crypto.randomUUID();
+    let number = fleet.length + 1;
+    while (fleet.some(vehicle => vehicle.inventory === unit + '-' + number)) number++;
+    const vehicle = {id, unit, inventory:unit + '-' + number, type:isCommand ? 'ZFhr-Fz' : '', isCommand, state:'Verfügbar', updatedAt:new Date().toISOString()};
+    if (!await saveStatusReport(unit, {fleet:[...fleet, vehicle]}, 'Fahrzeug hinzugefügt.')) return;
+    render();
+    openVehicle(id);
     return;
   }
   if (button.dataset.section) {
@@ -3139,7 +3902,7 @@ content.addEventListener('click', event => {
     pasteMatrixEntry();
   } else if (button.dataset.openEntry) {
     if (event.detail > 0 && performance.now() < ignoreMatrixClickUntil) return;
-    const entry = data.entries.find(candidate => candidate.id === button.dataset.openEntry);
+    const entry = allMatrixEntries().find(candidate => candidate.id === button.dataset.openEntry);
     if (entry && visibleEntry(entry, view === 'kp')) {
       selectMatrixEntry(entry);
       if (event.detail === 0) openEntryDialog(entry, entry.block);
@@ -3159,23 +3922,65 @@ content.addEventListener('click', event => {
     personEditing = button.dataset.editPerson;
     refreshPersonStatus();
     content.querySelector('[data-person] input').focus();
+  } else if (button.hasAttribute('data-reset-todo-filter')) {
+    todoFilters = {unit:'', state:'', priority:'', creator:'', time:''};
+    render();
+  } else if (button.hasAttribute('data-cancel-todo')) {
+    todoEditing = '';
+    render();
+  } else if (button.dataset.editTask) {
+    const task = data.todos.find(task => task.id === button.dataset.editTask);
+    if (!task || !canEditTask(task)) return;
+    todoEditing = task.id;
+    render();
   } else if (button.dataset.task && (view === 'kp' || view === 'zug')) {
     const task = data.todos.find(candidate => candidate.id === button.dataset.task);
-    if (!task) return;
-    task.done = !task.done;
-    save(task.done ? 'Aufgabe erledigt.' : 'Aufgabe wieder geöffnet.');
+    if (!task || !canEditTask(task)) return;
+    const done = !task.done;
+    if (serverMode) {
+      if (!await persistPlanning('todo', {...task, done})) return;
+    } else task.done = done;
+    save(done ? 'Aufgabe erledigt.' : 'Aufgabe wieder geöffnet.');
   } else if (button.dataset.remove) {
     const entry = data.entries.find(candidate => candidate.id === button.dataset.remove);
     if (!entry || !canEditEntry(entry)) return;
-    data.entries = data.entries.filter(candidate => candidate.id !== entry.id);
+    if (serverMode) {
+      if (!await persistPlanning('entry', entry, {action:'delete', form:button.closest('form')})) return;
+    } else data.entries = data.entries.filter(candidate => candidate.id !== entry.id);
     if (save(entry.kind === 'vorhaben' ? 'Mission gelöscht.' : 'Zeile gelöscht.', entry.unit)) {
       removeMissionFiles(entry.attachments ?? []);
     }
   }
 });
 
-content.addEventListener('change', event => {
+content.addEventListener('change', async event => {
   const field = event.target;
+  if (field.dataset.personFilter) {
+    personFilters[field.dataset.personFilter] = field.value;
+    refreshPersonStatus();
+    content.querySelector('[data-person-filter="' + field.dataset.personFilter + '"]')?.focus();
+    return;
+  }
+  if (field.hasAttribute('data-training-person') || field.hasAttribute('data-training-search')) {
+    if (field.hasAttribute('data-training-person')) trainingPersonFilter = field.value;
+    else trainingSearch = field.value;
+    render();
+    return;
+  }
+  if (field.dataset.todoFilter) {
+    todoFilters[field.dataset.todoFilter] = field.value;
+    render();
+    content.querySelector('[data-todo-filter="' + field.dataset.todoFilter + '"]').focus();
+    return;
+  }
+  if (field.hasAttribute('data-todo-time')) {
+    if (field.value) {
+      field.form.elements.namedItem('time').value = companyConfig().todoTimes[field.value];
+      const date = field.form.elements.namedItem('date');
+      if (!date.value) date.value = zurichDate();
+    }
+    return;
+  }
   if (field.hasAttribute('data-matrix-lane-name')) {
     renameMatrixLane(field);
     return;
@@ -3223,6 +4028,7 @@ content.addEventListener('change', event => {
     const entry = swisstopoLayers.get(field.dataset.swisstopoToggle);
     if (entry) {
       entry.visible = field.checked;
+      delete entry.error;
       updateSwisstopoLayers();
     }
     return;
@@ -3252,25 +4058,21 @@ content.addEventListener('change', event => {
   }
   if (field.hasAttribute('data-training-unit') && view === 'kp' && (!field.value || units.includes(field.value))) {
     trainingUnitFilter = field.value;
+    trainingPersonFilter = '';
     render();
     content.querySelector('[data-training-unit]')?.focus();
     return;
   }
-  if (!field.hasAttribute('data-lesson')) return;
-  const person = data.people.find(candidate => candidate.id === field.dataset.student);
-  const lesson = field.dataset.lesson;
-  if (!person || person.unit !== editUnit() || !activeLessons().some(item => item.id === lesson) ||
-      !lessonStates.includes(field.value)) return;
-  const results = data.lessonResults[person.id] ??= {};
-  results[lesson] = field.value;
-  save('Lektionsstatus gespeichert.', person.unit, false);
+  if (field.hasAttribute('data-lesson') || field.hasAttribute('data-lesson-check')) await updateLesson(field);
+
+
 });
 
 content.addEventListener('toggle', event => {
   if (event.target.hasAttribute?.('data-company-details')) companyStatusOpen = event.target.open;
 }, true);
 
-content.addEventListener('submit', event => {
+content.addEventListener('submit', async event => {
   event.preventDefault();
   const form = event.target;
   if (form.hasAttribute('data-swisstopo-form')) {
@@ -3321,8 +4123,8 @@ content.addEventListener('submit', event => {
       const networks = statusReport(unit).networks ?? [];
       const existing = networks.find(network => network.id === networkEditing);
       if (networkEditing && !existing) return;
-      networkEditing = '';
       if (existing?.name === name && existing.quality === quality) {
+        networkEditing = '';
         notice.textContent = 'Das Funknetz ist unverändert.';
         refreshConnections();
         content.querySelector('[data-network] input').focus();
@@ -3331,7 +4133,9 @@ content.addEventListener('submit', event => {
       const updatedAt = new Date().toISOString();
       const network = {id: existing?.id ?? crypto.randomUUID(), name, quality, updatedAt};
       const updated = existing ? networks.map(entry => entry.id === network.id ? network : entry) : [...networks, network];
-      saveStatusReport(unit, {networks: updated}, 'Funknetz gespeichert.', updatedAt);
+      if (!await saveStatusReport(unit, {networks: updated}, 'Funknetz gespeichert.', updatedAt, form)) return;
+      networkEditing = '';
+      if (!form.isConnected) return;
       refreshConnections();
       content.querySelector('[data-network] input').focus();
       return;
@@ -3342,15 +4146,30 @@ content.addEventListener('submit', event => {
       if (!['stand', 'mbg', 'contacts', 'notes'].includes(chapter)) return;
       for (const [key, , type] of reportTextFields(chapter, unit)) {
         const value = read(key);
+        if (chapter === 'mbg' && value && !/^[1-4]$/.test(value)) {
+          notice.textContent = 'MBG muss zwischen 1 und 4 liegen.';
+          return;
+        }
         if (value && Array.isArray(type) && !type.includes(value)) return;
         values[key] = value;
       }
     } else {
       if (!Object.hasOwn(reportTables, chapter)) return;
+      values._rows = structuredClone(statusReport(unit)[chapter]?._rows || {});
       for (const group of reportTables[chapter]) {
+        const name = read('new-row-' + group.title);
+        if (!name) continue;
+        const rows = [...group.rows, ...(values._rows[group.title] || [])];
+        if (name.length > 120 || name.includes(':') || rows.some(row => row.toLocaleLowerCase('de-CH') === name.toLocaleLowerCase('de-CH'))) {
+          notice.textContent = 'Bitte eine eindeutige Position ohne Doppelpunkt eingeben (maximal 120 Zeichen).';
+          return;
+        }
+        values._rows[group.title] = [...(values._rows[group.title] || []), name];
+      }
+      for (const group of reportGroups(chapter, {[chapter]:values})) {
         for (const row of group.rows) {
           for (const column of group.columns) {
-            if (group.supplies && column === 'Verfügbar') continue;
+            if (column === 'Verfügbar') continue;
             const key = reportCountKey(group, row, column);
             const raw = read(key);
             if (!raw) continue;
@@ -3363,6 +4182,11 @@ content.addEventListener('submit', event => {
           }
           const stock = reportCount(values, group, row, group.supplies ? 'Total' : 'Bestand');
           const available = reportCount(values, group, row, 'Verfügbar');
+          const deductions = group.columns.filter(column => !['Bestand', 'Total', 'Verfügbar'].includes(column));
+          if (stock === undefined && deductions.some(column => (reportCount(values, group, row, column) || 0) > 0)) {
+            notice.textContent = 'Bitte zuerst den Bestand bei ' + row + ' eingeben.';
+            return;
+          }
           if (stock !== undefined && available !== undefined && (available < 0 || available > stock)) {
             notice.textContent = 'Prüfe den Bestand bei ' + row + '. Der verfügbare Wert muss zwischen null und dem Bestand liegen.';
             return;
@@ -3370,7 +4194,8 @@ content.addEventListener('submit', event => {
         }
       }
     }
-    saveStatusReport(unit, {[chapter]: values}, 'Statusmeldung gespeichert.');
+    if (!await saveStatusReport(unit, {[chapter]: values}, 'Statusmeldung gespeichert.', undefined, form)) return;
+    if (!form.isConnected) return;
     const report = statusReport(unit);
     form.outerHTML = form.dataset.reportText ? reportText(chapter, unit, report, true) : reportCounts(chapter, report, true);
     return;
@@ -3389,21 +4214,27 @@ content.addEventListener('submit', event => {
       notice.textContent = 'Bitte Titel und Beschreibung eingeben.';
       return;
     }
-    data.requests.push({id: crypto.randomUUID(), title, description, author, state: requestStates[0]});
+    if (title.length > 120 || description.length > 1000) return;
+    if (serverMode) {
+      if (!await mutateRequests({action:'create', title, description})) return;
+    } else data.requests.push({id:crypto.randomUUID(), title, description, author, state:requestStates[0], voters:[]});
     save('Vorschlag erfasst.');
     return;
   }
   if (form.dataset.requestState && view === 'admin') {
     const request = data.requests.find(entry => entry.id === form.dataset.requestState);
     if (!request || !requestStates.includes(read('state'))) return;
-    request.state = read('state');
+    if (serverMode) {
+      if (!await mutateRequests({action:'state', id:request.id, state:read('state')})) return;
+    } else request.state = read('state');
     save('Status gespeichert.');
     return;
   }
   if (form.hasAttribute('data-vehicle')) {
     const vehicle = data.vehicles.find(candidate => candidate.id === form.dataset.vehicle && candidate.unit === editUnit());
     if (!vehicle || !read('inventory')) return;
-    const updates = {inventory: read('inventory'), comment: read('comment')};
+    const updates = {inventory:read('inventory'), comment:read('comment'), type:read('type'), isCommand:fields.has('isCommand'), state:read('state') || 'Verfügbar'};
+    if (updates.inventory.length > 40 || updates.type.length > 120 || updates.comment.length > 500 || !['Verfügbar', 'Defekt', 'Zerstört', 'In Reparatur'].includes(updates.state)) return;
     for (const key of vehicleLevelKeys) {
       if (form.elements.namedItem(key).hasAttribute('data-level-unset')) continue;
       const percent = vehiclePercent(read(key));
@@ -3418,7 +4249,10 @@ content.addEventListener('submit', event => {
     }
     const changed = Object.entries(updates).some(([key, value]) => (vehicle[key] ?? '') !== value);
     if (changed) {
-      Object.assign(vehicle, updates, {updatedAt: new Date().toISOString()});
+      const next = {...vehicle, ...updates, updatedAt:new Date().toISOString()};
+      const fleet = data.vehicles.filter(item => item.unit === vehicle.unit).map(item => item.id === vehicle.id ? next : item);
+      if (fleet.some(item => item.id !== vehicle.id && item.inventory === next.inventory)) { notice.textContent = 'Die Fahrzeugnummer ist bereits vergeben.'; return; }
+      if (!await saveStatusReport(vehicle.unit, {fleet}, 'Fahrzeug gespeichert.', undefined, form)) return;
     }
     save(changed ? 'Fahrzeug gespeichert.' : 'Das Fahrzeug ist unverändert.', changed ? vehicle.unit : undefined, false);
     const fleet = content.querySelector('[data-status-vehicles]');
@@ -3450,6 +4284,26 @@ content.addEventListener('submit', event => {
       settings.statusSections = statusChapterOptions(view === 'kp').map(([key]) => key).filter(key => selected.has(key));
       delete settings.visibleStatusChapters;
     }
+    if (view === 'kp') {
+      const statusOptions = lines('statusOptions').map(line => {
+        const [name, color, ...extra] = line.split('|').map(value => value.trim());
+        return {name, color, extra};
+      });
+      const duration = Number(read('staleWarningMinutes'));
+      const todoTimes = Object.fromEntries(Object.keys(companyConfig().todoTimes).map(name => [name, read('preset-' + name)]));
+      if (!statusOptions.length || statusOptions.some(item => !item.name || item.name.length > 120 ||
+          !['green', 'yellow', 'red'].includes(item.color) || item.extra.length) ||
+          new Set(statusOptions.map(item => item.name.toLocaleLowerCase('de-CH'))).size !== statusOptions.length ||
+          !Number.isInteger(duration) || duration < 1 || duration > 525600 ||
+          Object.values(todoTimes).some(time => !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time))) {
+        notice.textContent = 'Bitte eindeutige Status mit gültigen Farben, eine Dauer von 1–525600 Minuten und gültige Zeiten eingeben.';
+        return;
+      }
+      const company = {statusOptions:statusOptions.map(({name, color}) => ({name, color})),
+        staleWarningEnabled:fields.has('staleWarningEnabled'), staleWarningMinutes:duration, todoTimes};
+      if (!await persistConfiguration('company', company)) return;
+      data.companyConfig = company;
+    }
     data.preferences[accountKey()] = settings;
     save('Einstellungen gespeichert.');
   } else if (form.hasAttribute('data-todo') && (view === 'kp' || view === 'zug')) {
@@ -3457,16 +4311,27 @@ content.addEventListener('submit', event => {
       notice.textContent = 'Bitte eine Aufgabe eingeben.';
       return;
     }
-    data.todos.push({id: crypto.randomUUID(), title: read('title'), priority: read('priority'), assignee: read('assignee'), done: false});
-    save('Aufgabe hinzugefügt.');
+    const existing = data.todos.find(task => task.id === form.dataset.taskId);
+    if (form.dataset.taskId && (!existing || !canEditTask(existing))) return;
+    const date = read('date'), time = read('time'), timePreset = read('timePreset');
+    if (read('title').length > 160 || !['A', 'B', 'C'].includes(read('priority')) || !read('assignee') ||
+        (timePreset && !Object.hasOwn(companyConfig().todoTimes, timePreset)) ||
+        (Boolean(date) !== Boolean(time)) || (date && !validMissionDate(date)) ||
+        (time && !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time))) {
+      notice.textContent = 'Bitte gültige Angaben und für die Synchromatrix sowohl Datum als auch Zeit eingeben.';
+      return;
+    }
+    const values = {title:read('title'), priority:read('priority'), assignee:read('assignee'), date, time, timePreset};
+    if (serverMode) {
+      if (!await persistPlanning('todo', {...existing, ...values, id:existing?.id || crypto.randomUUID(), done:existing?.done ?? false}, {form})) return;
+    } else if (existing) Object.assign(existing, values);
+    else data.todos.push({id:crypto.randomUUID(), ...values, done:false, createdBy:accountKey(), createdAt:new Date().toISOString()});
+    todoEditing = '';
+    save(existing ? 'Aufgabe gespeichert.' : 'Aufgabe hinzugefügt.');
   } else if (form.dataset.person) {
     const person = data.people.find(candidate => candidate.id === form.dataset.person);
     if (!person || person.unit !== editUnit()) return;
-    Object.assign(person, {rank: read('rank'), name: read('name'), role: read('role'), location: read('location'), comment: read('comment')});
-    personEditing = '';
-    save('Personenstatus gespeichert.', person.unit, false);
-    refreshPersonStatus();
-    refreshStatusOverview();
+    savePersonStatus(form, person, {rank: read('rank'), name: read('name'), role: read('role'), assignment: read('assignment'), location: read('location'), exerciseLocation: read('exerciseLocation'), comment: read('comment')});
   } else if (form.hasAttribute('data-entry')) {
     const block = form.dataset.block;
     const existing = data.entries.find(candidate => candidate.id === form.dataset.entry);
@@ -3492,17 +4357,19 @@ content.addEventListener('submit', event => {
       return;
     }
     const category = line?.category || read('category') || matrixCategory(entry);
-    if (!Object.hasOwn(matrixCategories, category)) return;
+    if (!Object.hasOwn(matrixCategories, category) || (category === 'Führung' && view !== 'kp')) return;
     const lane = form.dataset.entryLane;
     const legacyLane = !fields.has('responsibleLine') && category === 'BLAU' && units.includes(entry.unit) &&
       blueMatrixLanes(entry.unit).some(item => item.id === lane) ? lane : '';
     const laneId = line?.lane || legacyLane;
     const missionState = read('entryState') || missionStatus(entry);
     if (!missionStates.includes(missionState)) return;
-    const owner = view === 'zug' && line ? line.name || line.title : read('owner');
+    const owner = read('owner');
     const values = {title: read('title'), start: read('start'), end, details: read('details'), date, owner,
       category, laneId, missionState};
-    if (existing) Object.assign(existing, values);
+    if (serverMode) {
+      if (!await persistPlanning('entry', {...entry, ...values, id:existing?.id || crypto.randomUUID()}, {form})) return;
+    } else if (existing) Object.assign(existing, values);
     else data.entries.push({id: crypto.randomUUID(), ...entry, ...values});
     moveMatrixToEntry(date);
     save('Zeile gespeichert.', entry.unit);

@@ -19,7 +19,8 @@ DATABASES = {"default": {"ENGINE": "django.db.backends.postgresql",
                          "NAME": os.environ.get("PDF3_DB_NAME", "3pdf"),
                          "USER": os.environ.get("PDF3_DB_USER", "3pdf"),
                          "PASSWORD": os.environ.get("PDF3_DB_PASSWORD", ""),
-                         "HOST": os.environ.get("PDF3_DB_HOST", "127.0.0.1")}}
+                         "HOST": os.environ.get("PDF3_DB_HOST", "127.0.0.1"),
+                         "PORT": os.environ.get("PDF3_DB_PORT", "5432")}}
 STATIC_URL = "/static/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 LANGUAGE_CODE = "de-ch"

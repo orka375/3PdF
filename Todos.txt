@@ -1,3 +1,20 @@
+V2
+
+- Gast User Account: wo simulierte Beispiel Daten angezeigt werden und auch alle Ansichten (so wie jetzt verfügbar sind)
+- Erstelle für jeden Zug simulierte Daten: jeder zug soll 1 Leutnant, 2 Grfhr und 9 Sdt haben.
+- taktische Symbole add
+- Edit of taktische Symbole
+- Synchromatrix: Block mit Status nicht als Text sondern z.B. Muster der Füllung des Blocks
+- Safety Features: Admin kann neues Passwort setzen. einzelne/alle User ausloggen. geschieht auch regelmässig
+
+
+
+
+
+
+
+
+
 Synchromatrix
 - Führung: nur KpKdt kann bearbeiten, alle Linien ewrden Zfhr aufgeblendet
 - Verantworltichkeit: auch anderes möglich
@@ -12,6 +29,10 @@ TODO
 - Ansicht pro Z
 - Verantwortlichkeit: alle Z
 - Anzeige von wem erstellt (KpKdt, oder selber)
+- Karte: Unterscheiden zwischen Custom/official layers. anzeige der Layers auf der Seite mit einem Auge. Umbennen von Layers möglich.
+- Ausbildungskontrolle: Text von Status entfernen pro Person
+- Statusübersicht: jede Tabelle: Zeile löschbar, rename und add möglich. 
+- Statusübrsicht: Berechnung von Verfügbar funktioniert nicht.
 
 
 Ausbildungskontrolle
