@@ -1,0 +1,76 @@
+Synchromatrix
+- Führung: nur KpKdt kann bearbeiten, alle Linien ewrden Zfhr aufgeblendet
+- Verantworltichkeit: auch anderes möglich
+
+
+
+
+TODO
+- Möglichkeit Zeit zuwesien, --> hinzufügen zu Synchromatrix, mit vordefinierten Zeiten (KpRap, Abend, AV)
+- Möglichkeit für Filtern
+- erledigte aufgaben mehr ausgrauen
+- Ansicht pro Z
+- Verantwortlichkeit: alle Z
+- Anzeige von wem erstellt (KpKdt, oder selber)
+
+
+Ausbildungskontrolle
+- einfache Hacken setzen
+- filtern von Personen möglich
+- export to CSV
++ pendent: übersetzen auf excel ausb.kontr
+
+
+
+Lagekarte
+- Swisstopo layer 
+- layers BLUE and RED allgemein auch einblenden.
+- 
+
+
+Konfiguration
+- Personen
+	- Stao/Kommentar nicht einblenden
+- Feautre Request
+	- Möglichkeit Features zu voten.
+
+Statusübersicht
+- Z
+	- Führung
+		- aktueller Auftrag
+		- aktueller Standort
+		- MBG's (nur zahlen 1-4 zu lassen)
+
+	- Personenliste
+		- Hinzufügen von Einteilung (Patr 12,34,ZTrupp)
+		- Stao 2: Realität und U: vordefinierte Möglichkeiten und mit Farben als was anzeigen bei KpKdt
+			- Bei Truppe grün
+			- SonderDet		= Grün
+			- Urlaub, Wache,  = Gelb
+			- MZR/San, Tot	 = ROT
+		- Möglichkeit für eigene und wie darstellen bei Kp
+	- Fz
+		- Hinzufügen von ZFhr Fz
+		- Mittelübersicht anpassen
+		- Schlüsselgüter in Materialliste
+		- # Verfügbar automatisch ausrechnen
+
+	- Jede Tabelle ergänzbar
+
+	- Material/Schlüsselsysteme
+	- Verbindungen
+	- Motivation bei Truppe
+- Kp
+	- Personell Personenbestand
+		- Filterbar 
+	- Material
+		- Fahrzeuge
+		- Schlüsselsysteme addiert
+		- 
+		
+
+- Warnung gelb wenn letztes Update lange her (Einstellen in Config bei KpKdt, ja/nein + Dauer)
+
+
+
+- Organigramm?

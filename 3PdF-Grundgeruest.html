@@ -24,30 +24,105 @@ summary{padding:.7rem 1rem;cursor:pointer}details ul{padding-right:1rem}details 
 .lesson-table th[scope="row"]{background:white;white-space:nowrap}
 .lesson-table select{font:inherit;border:1px solid #a6bcb7;border-radius:.4rem;background:white;padding:.35rem}
 .lesson-table{margin-bottom:1rem}
-.matrix-row{margin:.4rem 0 .7rem}.matrix-row .track{padding:0;min-height:2.2rem;background:repeating-linear-gradient(90deg,#f7fbfa 0,#f7fbfa calc(10% - 1px),#d3e0dd 10%)}
-.matrix-row .bar{z-index:auto;min-width:1.5rem;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;border:1px solid #879f99;color:var(--ink);padding-inline:.45rem;text-align:left}
-.matrix-row .movable{touch-action:none;cursor:grab}.matrix-row .movable:active{cursor:grabbing}
-.matrix-label{display:block;padding:.23rem .65rem;color:var(--muted);font-size:.875rem}
 #entry-dialog{width:min(30rem,calc(100% - 2rem));border:1px solid var(--line);border-radius:.65rem;color:var(--ink);padding:1.35rem}
 #entry-dialog::backdrop{background:#132a2890}#entry-dialog .form{max-width:none}
+#entry-dialog:has(.mission-fields){width:min(44rem,calc(100% - 2rem))}
 .matrix-times{display:grid;grid-template-columns:1fr 1fr;gap:.75rem;min-width:0}.matrix-times input{width:100%;min-width:0}.matrix-actions{display:flex;flex-wrap:wrap;gap:.5rem}
+.mission-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}
+.mission-fields input{width:100%;min-width:0}.mission-wide{grid-column:1/-1}
+.mission-personnel{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.65rem;margin:0;min-width:0;border:1px solid var(--line);border-radius:.5rem}
+.mission-files{display:grid;gap:.35rem;padding:0;list-style:none}.mission-files li{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;overflow-wrap:anywhere}
+.mission-files label{display:flex;align-items:center;gap:.3rem}.mission-files button{max-width:100%;text-align:left;overflow-wrap:anywhere}
+.mission-state{display:inline-block;padding:.05rem .4rem;border-radius:.3rem;background:#e8f2ef;color:#10342f;font-size:.875rem;font-weight:600}
+.mission-state[data-state="In Arbeit"]{background:#f8dfad;color:#62410d}
+.mission-state[data-state="Abgeschlossen"]{background:#ccebdc;color:#164d36}
+.mission-state[data-state="Abgebrochen"]{background:#fde4e2;color:#8e2424}
+[data-unit-color="Kdo Z"]{--unit-ink:#334b68;--unit-paper:#e6edf7}
+[data-unit-color="Ambos"]{--unit-ink:#12624c;--unit-paper:#def3e9}
+[data-unit-color="Bivio"]{--unit-ink:#693e86;--unit-paper:#f1e8f8}
+[data-unit-color="Canale"]{--unit-ink:#805000;--unit-paper:#faeed6}
+.unit-mark{display:inline-flex;align-items:center;gap:.35rem;padding:.08rem .42rem;border-radius:.35rem;background:var(--unit-paper);color:var(--unit-ink);white-space:nowrap;font-weight:600}
+.unit-mark::before,.views [data-unit-color]::before{content:"";display:inline-block;width:.55em;height:.55em;border-radius:50%;background:var(--unit-ink);flex:none}
+.views [data-unit-color]::before{margin-right:.3rem}
+.views [data-unit-color][aria-pressed=true]{background:var(--unit-paper);color:var(--unit-ink);border-color:var(--unit-ink)}
+.matrix-bar-text{display:flex;align-items:center;gap:.28rem;overflow:hidden;white-space:nowrap}
+.matrix-bar-title{overflow:hidden;text-overflow:ellipsis}
+.matrix-origin{font-size:.72em;flex:none}
+.matrix-handle{display:none;position:absolute;top:50%;width:.8rem;height:.8rem;border:2px solid var(--accent);border-radius:50%;background:white;transform:translateY(-50%);cursor:ew-resize}
+.matrix-handle[data-resize=start]{left:-.4rem}.matrix-handle[data-resize=end]{right:-.4rem}
+.bar[aria-pressed=true] .matrix-handle{display:block}
+.matrix-lane{display:grid;grid-template-columns:var(--matrix-gutter) minmax(0,1fr);border-top:1px solid var(--line)}
+.matrix-lane-label{position:relative;padding:.34rem 1.85rem .34rem .45rem;background:#edf4fd;font-size:.82rem;line-height:1.3}
+.matrix-lane-label small{display:block;margin-top:.1rem}.matrix-lane-label button{position:absolute;right:.3rem;top:.25rem;padding:.05rem .4rem;opacity:0}
+.matrix-lane-label:hover button,.matrix-lane-label:focus-within button{opacity:1}
+@media(hover:none){.matrix-lane-label button{opacity:1}}
+.matrix-edit-controls{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;margin-bottom:.65rem}
+.matrix-edit-controls button:disabled{opacity:.5;cursor:default}.matrix-selection{margin:0}
+.matrix-timeline{--matrix-gutter:9.5rem;--matrix-hour:calc(var(--matrix-day-width) / 24);--matrix-rail:2.4rem;min-width:calc(var(--matrix-gutter) + var(--matrix-day-width) * var(--matrix-count));background:#f7fbfa;border:1px solid var(--line);border-radius:.55rem}
+.matrix-ruler,.matrix-lane{display:grid;grid-template-columns:var(--matrix-gutter) minmax(0,1fr)}
+.matrix-ruler{background:#eaf2ef}.matrix-ruler-time{display:grid;grid-template-columns:repeat(var(--matrix-count),minmax(0,1fr))}
+.matrix-ruler-day{min-width:0;border-inline-start:1px solid #8ba79f;text-align:left}
+.matrix-ruler-day time{display:block;padding:.5rem .4rem;font-weight:700}
+.matrix-ruler-hours{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:0;font-size:.75rem}
+.matrix-ruler-hours span{text-align:left;padding:.2rem .15rem;white-space:nowrap}
+.matrix-timeline .matrix-category{border-top:1px solid #9db6af}
+.matrix-timeline .matrix-category-head{position:sticky;left:0;z-index:5;width:var(--matrix-gutter);display:flex;flex-wrap:wrap;align-items:center;gap:.3rem;padding:.35rem .5rem;background:#e3eeeb}
+.matrix-timeline .matrix-category-head h3{font-size:1rem;margin:0}
+.matrix-category-head button{font-size:.75rem;padding:.14rem .4rem}
+.matrix-category[data-category=ROT] .matrix-category-head{box-shadow:inset 3px 0 #a62b3d}
+.matrix-category[data-category=BLAU] .matrix-category-head{box-shadow:inset 3px 0 #27588b}
+.matrix-timeline .matrix-lane-label{position:sticky;left:0;z-index:4}
+.matrix-timeline .matrix-ruler-label{position:sticky;left:0;z-index:4;padding:.45rem;background:#eaf2ef;font-weight:600}
+.matrix-timeline .track{margin:0;padding:0;min-width:0;min-height:calc(var(--matrix-rail) * var(--matrix-tracks));border:0;background:repeating-linear-gradient(90deg,#8ba79f 0 1px,transparent 1px var(--matrix-day-width)),repeating-linear-gradient(90deg,#d3e0dd 0 1px,#f7fbfa 1px var(--matrix-hour))}
+.matrix-timeline .bar{z-index:1;top:calc(.1rem + var(--matrix-rail) * var(--matrix-slot));bottom:auto;min-width:0;height:2.2rem;overflow:visible;border:1px solid #879f99;color:var(--ink);padding-inline:.35rem;text-align:left;user-select:none}
+.matrix-timeline .bar[aria-pressed=true]{z-index:2;outline:2px solid var(--accent);outline-offset:-1px}
+.matrix-timeline .movable{touch-action:none;cursor:grab}.matrix-timeline .movable:active{cursor:grabbing}
+.matrix-timeline .color-blau{background:#dceaf9}.matrix-timeline .color-rot{background:#f6dce0}.matrix-timeline .color-fuehrung{background:#e4e9f1}.matrix-timeline .color-andere{background:#f5ead6}.matrix-timeline .color-taskforce{background:#e7dcf6}
+.matrix-timeline .bar[data-unit-color]{border-inline-start:3px solid var(--unit-ink)}
+.matrix-lane-label .matrix-lane-name{font-weight:600}
+.matrix-lane-title{display:block;width:100%;min-width:0;margin:0;padding:.12rem .2rem;border:1px solid transparent;border-radius:.3rem;background:transparent;color:inherit;font:inherit;font-size:1rem;font-weight:700}
+.matrix-lane-title[data-lane=taskforce],.matrix-lane-title[data-lane=general]{font-size:1.12rem}
+.matrix-lane-title:hover,.matrix-lane-title:focus{border-color:#9db6af;background:white}
+.matrix-context-menu{position:fixed;z-index:25;padding:.3rem;background:white;border:1px solid var(--line);border-radius:.45rem;box-shadow:0 .3rem 1rem #132a2826}
+.matrix-context-menu button{display:block;min-width:9rem;text-align:left}
+.status-details{padding:0 .85rem .85rem}
+[data-status-overview]+[data-company-details]{margin-top:1rem}
+.config-table-form{max-width:none}.config-table-form .table-scroll{min-width:0}
+.config-table-form td{padding:.42rem .6rem}
+.config-table-form td input:not([type=checkbox]){width:100%;min-width:7rem}
+.config-table-form .config-entry{min-width:12rem}
+.config-table-form .config-import{max-width:36rem}
+.config-table-form button{justify-self:start}
+.training-settings,.training-summary{margin-bottom:1rem}.training-filter{margin-bottom:.8rem}
+.training-settings .training-active{display:flex;align-items:center;gap:.35rem}
+@media(max-width:510px){.mission-fields,.mission-personnel{grid-template-columns:minmax(0,1fr)}}
 .entry-error{margin:0;color:#8e2424}.entry-error:empty{display:none}
 
 
 .matrix-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem;margin-bottom:.8rem}.matrix-toolbar input{font:inherit;padding:.35rem;border:1px solid #a6bcb7;border-radius:.4rem;background:white;color:inherit}
 
 
-.matrix-days{display:flex;align-items:stretch}.matrix-day{flex:0 0 var(--matrix-day-width);min-width:0;padding:0 .85rem .5rem;border-right:2px solid #89a39d;background:#f7fbfa}.matrix-day-title{position:sticky;left:0;width:max-content;max-width:100%;margin:.55rem 0 .3rem;padding:.3rem .65rem;background:#dcece8;border-radius:.4rem;color:var(--ink);z-index:2}.matrix-day .hours{padding-inline:.15rem}.matrix-day .block-head h4{margin:0;font-size:1.05rem}.matrix-day .track{background:repeating-linear-gradient(90deg,#f7fbfa 0,#f7fbfa calc(100% / 24 - 1px),#d3e0dd calc(100% / 24))}.matrix-day .block{background:white}
 
 #geo-map{height:clamp(320px,58vh,570px);overflow:hidden;border:1px solid var(--line);border-radius:.65rem;background:#ecf3f1}#geo-map:focus-visible{outline:3px solid #ae6713;outline-offset:2px}
-.map-controls{margin-bottom:.7rem}.map-operation{padding:.55rem .7rem;margin-bottom:.6rem;background:#e8f2ef;border-radius:.5rem}.map-operation p{margin-bottom:.4rem}
+.map-operation{padding:.55rem .7rem;margin-bottom:.6rem;background:#e8f2ef;border-radius:.5rem}.map-operation p{margin-bottom:.4rem}
 .map-list-heading{margin:1rem 0 .35rem}.map-records{padding:0;list-style:none;margin:.4rem 0}.map-records li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem;border-bottom:1px solid var(--line);padding:.55rem 0}.map-row-actions{display:flex;flex-wrap:wrap;gap:.35rem}.map-row-actions button{padding:.3rem .5rem}
 .map-layers{display:flex;flex-wrap:wrap;gap:.65rem;margin-bottom:.75rem;border:1px solid var(--line);border-radius:.5rem}.map-vertex{background:#fff;border:3px solid #ad5525;border-radius:50%}.map-operation .map-row-actions{display:flex;flex-wrap:wrap;gap:.4rem}
+.map-url-layers{display:contents}.map-url-layer{display:inline-flex;align-items:center;gap:.2rem;max-width:100%;overflow-wrap:anywhere}
+.map-url-layer button{padding:.05rem .35rem}
 .map-layer-name{display:inline-flex;align-items:center;gap:.35rem;font-weight:600}
 .map-layer-name::before{content:"";width:.65em;height:.65em;border-radius:.18rem;background:var(--layer-color)}
 .map-target{margin-bottom:.55rem}
 .map-object-label{max-width:16rem;white-space:normal;overflow-wrap:anywhere;font-weight:600}
-.map-symbol-field select{min-width:0}.map-symbol-preview{min-height:2rem;display:flex;align-items:center}
+.map-tools,.map-gallery-filters,.map-draft-fields{display:flex;flex-wrap:wrap;gap:.6rem;align-items:end;margin-bottom:.65rem}
+[data-map-import-layers]{display:contents}
+.map-gallery-filters label,.map-draft-fields label{display:grid;gap:.2rem}
+.map-draft-fields input,.map-draft-fields select,.map-gallery-filters input,.map-gallery-filters select{font:inherit;max-width:100%;padding:.35rem}
+.map-gallery{width:min(35rem,calc(100% - 2rem));max-height:85vh;border:1px solid var(--line);border-radius:.7rem;color:var(--ink);padding:1rem}
+.map-gallery::backdrop{background:#132a2890}.map-gallery-header{display:flex;align-items:center;justify-content:space-between;gap:.6rem;margin-bottom:.65rem}
+.map-gallery-header h3{margin:0}.map-gallery-results{display:grid;gap:.35rem}
+.map-gallery-option{display:flex;align-items:center;gap:.6rem;text-align:left}.map-gallery-option svg{flex:none}
+.map-gallery-option span span{display:block}.map-signature-icon svg{overflow:visible}
+.map-boundary-mark{pointer-events:none}
 .map-signature-icon{background:none;border:0}
 html[data-server] .views{display:none}.session-bar{width:min(1100px,calc(100% - 2rem));margin:.65rem auto;text-align:right}
 .table-scroll .fleet-table{min-width:59rem}.fleet-table th,.fleet-table td{padding:.55rem .6rem}
@@ -95,12 +170,75 @@ html[data-server] .views{display:none}.session-bar{width:min(1100px,calc(100% - 
 </nav>
 <div id="session-bar" class="session-bar" hidden></div><main class="panel" aria-label="Vorschau"><div id="content"></div><div id="notice" role="status"></div></main>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
+<script type="application/json" id="map-symbol-catalog">
+{
+  "version": 1,
+  "fields": {
+    "number": {"label":"Nummer", "pattern":"[0-9]{1,6}", "maxLength":6, "required":true},
+    "echelon": {"label":"Hierarchiestufe", "options":[
+      ["●","Trupp"], ["●●","Gruppe"], ["●●●","Zug"], ["Ⅰ","Kompanie"],
+      ["Ⅱ","Bataillon"], ["Ⅲ","Regiment"], ["X","Brigade"], ["XX","Division"], ["XXX","Korps"], ["XXXX","Armee"]
+    ]},
+    "status": {"label":"Status", "options":[["present","Aktiv"], ["planned","Geplant"]]}
+  },
+  "symbols": {
+    "ch-fixed-point": {
+      "kind":"room", "label":"Fixpunkt", "reference":"52.003, S. 29",
+      "aliases":["Festpunkt","Referenzpunkt","point fixe","fixed point"], "fields":["number"],
+      "renderer":"fixed-point", "anchor":[14,29], "color":"#171717",
+      "mark":"<path d='M6 5h16v24H6z' fill='white'/><path d='m6 29 2 2m14-2-2 2'/>"
+    },
+    "ch-sector-boundary": {
+      "kind":"access", "label":"Abschnittsgrenze", "reference":"52.003, S. 27–28",
+      "aliases":["Grenze","Sektorgrenze","boundary"], "fields":["echelon"], "requiredFields":["echelon"], "defaults":{"echelon":"Ⅰ"},
+      "renderer":"boundary", "color":"#171717",
+      "mark":"<path d='M2 17h12m8 0h12M18 12v10'/>"
+    },
+    "ch-friendly-recon": {
+      "kind":"room", "label":"Eigene Aufklärungsformation", "reference":"52.003, S. 8, 10 und 16",
+      "aliases":["Aufkl","Aufklärung","Aufklärungszug","Aufkl Z","Aufkl Kp","recon","reconnaissance"],
+      "fields":["echelon","status"], "requiredFields":["status"], "defaults":{"status":"present"},
+      "renderer":"formation", "color":"#154e9d",
+      "frame":"<rect x='3' y='9' width='30' height='19' fill='#d1ecff'/>",
+      "mark":"<rect x='8' y='14' width='20' height='9' rx='4.5'/><path d='M3 28 33 9'/>"
+    },
+    "observation-post": {
+      "kind":"room", "label":"Beobachtungsposten (bisheriges Symbol)", "aliases":["Beob","OP"],
+      "mark":"<path d='M18 5 32 28H4Z' fill='white'/>"
+    },
+    "friendly-recon": {
+      "kind":"room", "label":"Eigene Aufklärungsformation (bisheriges Symbol)", "superseded":true,
+      "mark":"<rect x='3' y='8' width='30' height='19' fill='#d1ecff' stroke='#154e9d'/><path d='M3 27 33 8' stroke='#154e9d'/>"
+    },
+    "reference-point": {
+      "kind":"room", "label":"Fixpunkt (bisheriges Symbol)", "superseded":true,
+      "mark":"<rect x='8' y='7' width='20' height='20' fill='white'/><circle cx='18' cy='17' r='3' fill='currentColor'/>"
+    },
+    "obstacle-line": {
+      "kind":"access", "label":"Hindernislinie (bisheriges Symbol)", "renderer":"zigzag",
+      "mark":"<path d='m3 20 5-8 5 8 5-8 5 8 5-8 5 8'/>"
+    }
+  }
+}
+</script>
 <script>
 const content = document.querySelector('#content');
 const notice = document.querySelector('#notice');
 const viewButtons = document.querySelectorAll('[data-view]');
 const storageKey = '3pdf-oberflaechenentwurf-v2';
 const units = ['Kdo Z', 'Ambos', 'Bivio', 'Canale'];
+const missionUnits = [...units, 'Kp Kdt'];
+const defaultMissionOwners = [
+  {name:'Kp Kdt', unit:'Kp Kdt'}, {name:'Hptfw', unit:'Kdo Z'}, {name:'Four', unit:'Kdo Z'},
+  ...units.map(unit => ({name:unit, unit})), {name:'Kp Kdt Stv', unit:'Kp Kdt'}
+];
+const missionStates = ['Geplant', 'In Arbeit', 'Abgeschlossen', 'Abgebrochen'];
+const missionResources = [
+  ['vehicles', 'Benötigte Fz'], ['supplies', 'Vpf'], ['drivers', 'Fahrer'],
+  ['nonDrivers', 'Nichtfahrer'], ['groupLeaders', 'Grfhr'], ['location', 'Stao']
+];
+const initialLessons = ['Stgw 1', 'Stgw 2', 'Stgw 3', 'Stgw 4', 'Stgw 5']
+  .map((title, index) => ({id:String(index), title, active:true}));
 const defaults = {
   locations: ['Bei Truppe', 'Urlaub', 'Krank', 'SonderDet'],
   assignees: ['Kp Kdt', ...units],
@@ -115,6 +253,10 @@ const defaults = {
   training: [{id: 'tr1', unit: 'Ambos', topic: 'Einführung ins Meldeformular', date: '2026-11-27', state: 'Durchgeführt', note: ''}],
   requests: [],
   lessonResults: {},
+  lessonCatalog: initialLessons,
+  matrixLanes: {},
+  matrixCategoryLanes: {},
+  matrixLaneNames: {},
   matrixBaseDate: zurichDate(),
   preferences: {},
   updatedByUnit: {},
@@ -162,15 +304,20 @@ let section = 'status';
 let zoom = 100;
 let matrixDate = zurichDate();
 let matrixDayCount = 7;
+let matrixSelection = '';
+let matrixClipboard;
+let matrixTarget;
+let matrixContext;
 let personSort = {key: 'name', direction: 1};
 let personEditing = '';
 let statusUnit = 'Kdo Z';
+let companyStatusOpen = false;
 let networkEditing = '';
+let trainingUnitFilter = '';
 const sections = [
   ['status', 'Statusübersicht'], ['map', 'Lagekarte'],
   ['matrix', 'Synchromatrix'], ['training', 'Ausbildungskontrolle'],
-  ['todo', 'Kp-To-do-Liste'], ['vehicles', 'Mittelübersicht Fz'],
-  ['requests', 'Feature Requests'], ['config', 'Konfiguration']
+  ['todo', 'Kp-To-do-Liste'], ['config', 'Konfiguration']
 ];
 
 function esc(value) {
@@ -179,11 +326,19 @@ function esc(value) {
   })[char]);
 }
 
+function unitMark(unit) {
+  return units.includes(unit)
+    ? '<span class="unit-mark" data-unit-color="' + esc(unit) + '">' + esc(unit) + '</span>'
+    : esc(unit);
+}
+
 function save(message, unit, redraw = true) {
   if (unit) data.updatedByUnit[unit] = new Date().toISOString();
+  let persisted = false;
   try {
     const stored = serverMode ? {...data, adminMapObjects: undefined} : data;
     localStorage.setItem(storageKey, JSON.stringify(stored));
+    persisted = true;
     notice.textContent = message;
   } catch {
     notice.textContent = message + ' Der Browserspeicher ist nicht verfügbar. Änderungen gelten bis zum Neuladen.';
@@ -194,6 +349,7 @@ function save(message, unit, redraw = true) {
     const viewport = content.querySelector('.timeline-scroll');
     if (viewport && scroll !== undefined) viewport.scrollLeft = scroll;
   }
+  return persisted;
 }
 
 function options(values, selected) {
@@ -229,25 +385,24 @@ function editUnit() {
   return view === 'zug' ? previewUnit : '';
 }
 
-function formatUpdated(timestamp) {
-  return timestamp ? new Intl.DateTimeFormat('de-CH', {
-    dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Zurich'
-  }).format(new Date(timestamp)) : 'Noch keine Änderung erfasst';
-}
-
-function unitUpdates() {
-  return '<h2>Letzte Aktualisierung pro Zug</h2><div class="cards unit-updates">' + units.map(unit => {
-    const timestamp = data.updatedByUnit[unit];
+function companyStatusSummary() {
+  const rows = units.map(unit => {
     const report = statusReport(unit);
     const total = report.stand?.total;
-    const people = data.people.filter(person => person.unit === unit);
-    const summary = [...new Set(people.map(person => person.location))]
-      .map(location => people.filter(person => person.location === location).length + ' ' + location).join(' · ');
-    return '<section class="card"><h3>' + esc(unit) + '</h3><p>' + esc(summary || 'Keine Personen erfasst') + '</p><p>' +
-      (timestamp ? '<time datetime="' + esc(timestamp) + '">' + esc(formatUpdated(timestamp)) + '</time>' : formatUpdated()) +
-      (total ? '</p><p>Gesamtstatus · ' + statusLight(total, lightColors[reportLights.indexOf(total)]) : '') +
-      '</p></section>';
-  }).join('') + '</div>';
+    const people = data.people.filter(person => person.unit === unit).length;
+    const fleet = data.vehicles.filter(vehicle => vehicle.unit === unit).length;
+    const networks = report.networks ?? [];
+    const good = networks.filter(network => network.quality === 'Gut').length;
+    return '<tr><th scope="row">' + unitMark(unit) + '</th><td>' +
+      (total ? statusLight(total, lightColors[reportLights.indexOf(total)]) : '–') + '</td><td>' +
+      reportTime(report.updatedAt) + '</td><td>' + reportTime(data.updatedByUnit[unit]) +
+      '</td><td>' + people + '</td><td>' + fleet + '</td><td>' +
+      (networks.length ? good + ' von ' + networks.length + ' gut' : '–') + '</td></tr>';
+  }).join('');
+  return '<div class="table-scroll" tabindex="0" aria-label="Status aller Züge"><table><thead><tr>' +
+    ['Zug', 'Gesamtstatus', 'Letzte Meldung', 'Letzte Aktualisierung', 'Personen', 'Fz', 'Funknetze']
+      .map(label => '<th scope="col">' + label + '</th>').join('') +
+    '</tr></thead><tbody>' + rows + '</tbody></table></div>';
 }
 
 function personStatus(kp) {
@@ -264,7 +419,7 @@ function personStatus(kp) {
       (active ? '<span aria-hidden="true">' + (direction === 1 ? ' ↑' : ' ↓') + '</span>' : '') + '</button></th>';
   }).join('');
   const rows = people.map(person =>
-    '<tr>' + columns.map(([key]) => '<td>' + (esc(person[key]) || '–') + '</td>').join('') +
+    '<tr>' + columns.map(([key]) => '<td>' + ((key === 'unit' ? unitMark(person.unit) : esc(person[key])) || '–') + '</td>').join('') +
     '<td>' + (person.unit === editUnit() ? '<button type="button" class="secondary" data-edit-person="' + esc(person.id) +
       '" aria-label="' + esc(person.name + ' bearbeiten') + '">Bearbeiten</button>' : '') + '</td></tr>'
   ).join('');
@@ -277,18 +432,20 @@ function personStatus(kp) {
 
 const statusChapters = [
   ['stand', 'Stand und Auftrag'], ['mbg', 'MBG'], ['people', 'Personen'],
-  ['equipment', 'Schlüsselsysteme und Fz'], ['goods', 'Schlüsselgüter'],
+  ['equipment', 'Schlüsselsysteme und Fz'], ['vehicles', 'Mittelübersicht Fz'], ['goods', 'Schlüsselgüter'],
   ['connections', 'Verbindungen'], ['notes', 'Bemerkungen']
 ];
-const statusOverview = ['overview', 'Letzte Aktualisierung pro Zug'];
+const statusOverview = ['overview', 'Kompanievergleich'];
 
 function statusChapterOptions(kp) {
   return kp ? [statusOverview, ...statusChapters] : statusChapters;
 }
 
 function visibleStatusChapters(kp) {
-  const visible = preferences().visibleStatusChapters;
-  return Array.isArray(visible) ? visible : statusChapterOptions(kp).map(([key]) => key);
+  const settings = preferences();
+  if (Array.isArray(settings.statusSections)) return settings.statusSections;
+  if (Array.isArray(settings.visibleStatusChapters)) return [...settings.visibleStatusChapters, 'vehicles'];
+  return statusChapterOptions(kp).map(([key]) => key);
 }
 
 const reportLights = ['Grün', 'Gelb', 'Rot'];
@@ -331,7 +488,7 @@ function saveStatusReport(unit, updates, message, timestamp = new Date().toISOSt
 
 function refreshStatusOverview() {
   const overview = content.querySelector('[data-status-overview]');
-  if (overview) overview.innerHTML = unitUpdates();
+  if (overview) overview.innerHTML = companyStatusSummary();
 }
 
 function refreshPersonStatus() {
@@ -476,12 +633,14 @@ function reportConnections(report, editable) {
 function status(kp) {
   const visible = visibleStatusChapters(kp);
   const displayed = statusChapters.filter(([key]) => visible.includes(key));
-  const overview = kp && visible.includes('overview') ? '<div data-status-overview>' + unitUpdates() + '</div>' : '';
-  if (!displayed.length) return overview || '<p>In der Konfiguration kannst du Abschnitte der Statusübersicht einblenden.</p>';
+  const heading = kp ? '<h2>Kompanielage</h2>' : '<h2>Zugstatus</h2>';
+  const overview = kp && visible.includes('overview') ? '<div data-status-overview>' + companyStatusSummary() + '</div>' : '';
+  if (!displayed.length) return heading + (overview || '<p>In der Konfiguration kannst du Abschnitte der Statusübersicht einblenden.</p>');
   const unit = selectedStatusUnit();
   const report = statusReport(unit);
   const editable = unit === editUnit();
-  const picker = kp ? '<div class="form status-unit"><label>Formation der Statusmeldung<select data-status-unit>' +
+  const picker = kp && displayed.some(([key]) => key !== 'vehicles') ?
+    '<div class="form status-unit"><label>Formation der Statusmeldung<select data-status-unit>' +
     options(units, unit) + '</select></label></div>' : '';
   const chapters = {
     stand: () => '<p>Letzte Meldung · <span data-last-report>' + reportTime(report.updatedAt) + '</span></p>' +
@@ -489,15 +648,19 @@ function status(kp) {
     mbg: () => reportText('mbg', unit, report, editable),
     people: () => '<div data-person-status>' + personStatus(kp) + '</div>' + reportCounts('people', report, editable),
     equipment: () => reportCounts('equipment', report, editable),
+    vehicles: () => '<div data-status-vehicles>' + vehicles(kp) + '</div>',
     goods: () => reportCounts('goods', report, editable),
     connections: () => '<div data-status-networks>' + reportConnections(report, editable) +
       '</div><section class="status-group"><h3>Kontaktwege</h3>' +
       reportText('contacts', unit, report, editable) + '</section>',
     notes: () => reportText('notes', unit, report, editable)
   };
-  return overview + picker + displayed.map(([key, label]) =>
+  const detail = picker + displayed.map(([key, label]) =>
     '<section class="status-chapter">' + (key === 'people' ? '' : '<h2>' + label + '</h2>') +
     chapters[key]() + '</section>').join('');
+  return heading + (kp ? overview + '<details class="block" data-company-details' +
+    (companyStatusOpen || !overview ? ' open' : '') + '><summary>Zugdetails</summary>' +
+    '<div class="status-details">' + detail + '</div></details>' : detail);
 }
 
 
@@ -601,7 +764,7 @@ function openVehicle(id) {
       '</dt>' + vehicleDetail('dd', vehicle, key, people) + '</div>').join('') +
     '</dl><button type="button" class="secondary" data-close-vehicle>Schliessen</button>';
   dialog.innerHTML = '<h3 id="vehicle-title">Fahrzeug ' + esc(vehicle.inventory) + '</h3><p>' +
-    esc(vehicle.unit) + ' · Zuletzt bearbeitet ' + reportTime(vehicle.updatedAt) + '</p>' + details;
+    unitMark(vehicle.unit) + ' · Zuletzt bearbeitet ' + reportTime(vehicle.updatedAt) + '</p>' + details;
   dialog.showModal();
 }
 
@@ -610,14 +773,13 @@ function vehicles(kp) {
     data.vehicles.filter(vehicle => vehicle.unit === previewUnit);
   const rows = visible.map(vehicle => {
     const people = data.people.filter(person => person.unit === vehicle.unit);
-    return '<tr data-vehicle-row="' + esc(vehicle.id) + '">' + (kp ? '<td>' + esc(vehicle.unit) + '</td>' : '') +
+    return '<tr data-vehicle-row="' + esc(vehicle.id) + '">' + (kp ? '<td>' + unitMark(vehicle.unit) + '</td>' : '') +
       '<th scope="row"><button type="button" data-open-vehicle="' + esc(vehicle.id) +
       '" aria-label="' + esc('Details zu Fahrzeug ' + vehicle.inventory) + '">' + esc(vehicle.inventory) + '</button></th>' +
       vehicleColumns.slice(1).map(([key]) => vehicleDetail('td', vehicle, key, people)).join('') +
       '<td>' + reportTime(vehicle.updatedAt) + '</td></tr>';
   }).join('');
-  return '<h2>Mittelübersicht Fz</h2>' +
-    '<div class="table-scroll" tabindex="0" aria-label="Fahrzeugtabelle"><table class="fleet-table"><thead><tr>' +
+  return '<div class="table-scroll" tabindex="0" aria-label="Fahrzeugtabelle"><table class="fleet-table"><thead><tr>' +
     (kp ? '<th scope="col">Zug</th>' : '') +
     vehicleColumns.map(([, label]) => '<th scope="col">' + label + '</th>').join('') +
     '<th scope="col">Zuletzt bearbeitet</th>' +
@@ -633,7 +795,7 @@ function todo() {
     '<label>Zuweisen an<select name="assignee">' + options(['Nicht zugewiesen', ...preferences().assignees], 'Nicht zugewiesen') +
     '</select></label><button class="primary">Hinzufügen</button></form>' +
     '<ul class="task-list">' + list.map(task => '<li><span class="priority">' + esc(task.priority) +
-      '</span><span><strong>' + esc(task.title) + '</strong><br><span class="muted">' + esc(task.assignee) +
+      '</span><span><strong>' + esc(task.title) + '</strong><br><span class="muted">' + unitMark(task.assignee) +
       '</span></span><button class="secondary" type="button" data-task="' + esc(task.id) +
       '" aria-pressed="' + task.done + '">' + (task.done ? 'Wieder öffnen' : 'Erledigt') + '</button></li>').join('') + '</ul>';
 }
@@ -641,31 +803,259 @@ function todo() {
 
 
 const lessonStates = ['Offen', 'Absolviert', 'Nachholen'];
-const lessons = ['Stgw 1', 'Stgw 2', 'Stgw 3', 'Stgw 4', 'Stgw 5'];
 const requestStates = ['Offen', 'In Prüfung', 'Umgesetzt'];
 
+function activeLessons() {
+  return data.lessonCatalog.filter(lesson => lesson.active);
+}
+
+function lessonResult(person, lesson) {
+  const result = data.lessonResults[person.id]?.[lesson.id];
+  return lessonStates.includes(result) ? result : lessonStates[0];
+}
+
+function trainingSummary(lessons) {
+  const summaryRow = (label, people) => {
+    const counts = Object.fromEntries(lessonStates.map(state => [state, 0]));
+    for (const person of people) {
+      for (const lesson of lessons) counts[lessonResult(person, lesson)]++;
+    }
+    return '<tr><th scope="row">' + label + '</th><td>' + people.length + '</td>' +
+      lessonStates.map(state => '<td>' + counts[state] + '</td>').join('') + '</tr>';
+  };
+  return '<section class="training-summary"><h3>Kompaniezusammenfassung</h3><p>' + lessons.length +
+    ' aktive Ausbildungsinhalte · Status je Person und Inhalt</p>' +
+    '<div class="table-scroll" tabindex="0" aria-label="Ausbildungsstand der Kompanie"><table>' +
+    '<thead><tr><th scope="col">Zug</th><th scope="col">Personen</th>' +
+    lessonStates.map(state => '<th scope="col">' + state + '</th>').join('') + '</tr></thead><tbody>' +
+    units.map(unit => summaryRow(unitMark(unit), data.people.filter(person => person.unit === unit))).join('') +
+    '</tbody><tfoot>' + summaryRow('Total', data.people) + '</tfoot></table></div></section>';
+}
+
 function training(kp) {
-  const people = data.people.filter(person => kp || person.unit === previewUnit);
-  people.sort((a, b) => (kp ? units.indexOf(a.unit) - units.indexOf(b.unit) : 0) ||
+  const filter = kp ? trainingUnitFilter : previewUnit;
+  const active = activeLessons();
+  const hidden = preferences().hiddenTrainingLessons ?? [];
+  const lessons = kp ? active : active.filter(lesson => !hidden.includes(lesson.id));
+  const people = data.people.filter(person => !filter || person.unit === filter);
+  people.sort((a, b) => units.indexOf(a.unit) - units.indexOf(b.unit) ||
     personCollator.compare(a.name, b.name));
   const rows = people.map(person => {
     const editable = person.unit === editUnit();
-    return '<tr><th scope="row">' + esc(person.rank + ' ' + person.name) + '</th>' +
-      (kp ? '<td>' + esc(person.unit) + '</td>' : '') + lessons.map((lesson, index) => {
-        const current = data.lessonResults[person.id]?.[index] || lessonStates[0];
-        return '<td>' + (editable ? '<select data-lesson="' + index + '" data-student="' + esc(person.id) +
-          '" aria-label="' + esc(person.name + ' – ' + lesson) + '">' +
+    return '<tr><td>' + unitMark(person.unit) + '</td><th scope="row">' + esc(person.rank + ' ' + person.name) +
+      '</th>' + lessons.map(lesson => {
+        const current = lessonResult(person, lesson);
+        return '<td>' + (editable ? '<select data-lesson="' + esc(lesson.id) + '" data-student="' + esc(person.id) +
+          '" aria-label="' + esc(person.name + ' – ' + lesson.title) + '">' +
           options(lessonStates, current) + '</select>' : esc(current)) + '</td>';
       }).join('') + '</tr>';
   }).join('');
-  const previous = data.training.filter(entry => kp || entry.unit === previewUnit);
+  const previous = data.training.filter(entry => !filter || entry.unit === filter);
   const archive = previous.length ? '<details class="block"><summary>Bisherige Ausbildungseinträge</summary><ul>' +
     previous.map(entry => '<li>' + esc([entry.unit, entry.topic, entry.date, entry.state, entry.note].filter(Boolean).join(' · ')) + '</li>').join('') +
     '</ul></details>' : '';
-  return '<h2>Ausbildungskontrolle</h2><div class="table-scroll lesson-table" tabindex="0" aria-label="Ausbildungskontrolle"><table>' +
-    '<thead><tr><th scope="col">Person</th>' + (kp ? '<th scope="col">Zug</th>' : '') +
-    lessons.map(lesson => '<th scope="col">' + esc(lesson) + '</th>').join('') +
-    '</tr></thead><tbody>' + rows + '</tbody></table></div>' + archive;
+  const controls = kp ? trainingSummary(active) + '<div class="form training-filter"><label>Zug filtern<select data-training-unit>' +
+    '<option value="">Alle Züge</option>' + options(units, filter) + '</select></label></div>' :
+    (active.length ? '<details class="block training-settings"><summary>Sichtbare Ausbildungsinhalte</summary>' +
+      '<form class="form section-form" data-training-visibility>' + active.map(lesson =>
+        '<label class="training-active"><input type="checkbox" name="trainingLesson" value="' + esc(lesson.id) + '"' +
+        (hidden.includes(lesson.id) ? '' : ' checked') + '>' + esc(lesson.title) + '</label>').join('') +
+      '<button class="secondary">Auswahl speichern</button></form></details>' : '');
+  const table = rows ? '<div class="table-scroll lesson-table" tabindex="0" aria-label="Ausbildungskontrolle"><table>' +
+    '<thead><tr><th scope="col">Zug</th><th scope="col">Person</th>' +
+    lessons.map(lesson => '<th scope="col">' + esc(lesson.title) + '</th>').join('') +
+    '</tr></thead><tbody>' + rows + '</tbody></table></div>' : '<p>Keine Personen erfasst.</p>';
+  return '<h2>Ausbildungskontrolle</h2>' + controls +
+    (!lessons.length ? '<p>Keine Ausbildungsinhalte sichtbar.</p>' : '') + table + archive;
+}
+
+function trainingConfig() {
+  return '<h2>Ausbildungsinhalte</h2><form class="form config-table-form" data-training-catalog>' +
+    '<div class="table-scroll"><table><thead><tr><th scope="col">Ausbildungsinhalt</th><th scope="col">Aktiv</th></tr></thead><tbody>' +
+    data.lessonCatalog.map(lesson =>
+      '<tr><td class="config-entry"><input aria-label="Titel · ' + esc(lesson.title) + '" name="lesson-title-' + esc(lesson.id) +
+      '" value="' + esc(lesson.title) + '" required maxlength="120"></td><td>' +
+      '<input type="checkbox" name="activeLesson" aria-label="' + esc(lesson.title + ' aktiv') + '" value="' +
+      esc(lesson.id) + '"' + (lesson.active ? ' checked' : '') + '></td></tr>').join('') + '</tbody></table></div>' +
+    '<label class="config-import">Neue Ausbildungsinhalte (ein Titel pro Zeile)<textarea name="newLessons" rows="3"></textarea></label>' +
+    '<label class="config-import">CSV importieren<input type="file" name="trainingCsv" accept=".csv,text/csv" aria-describedby="training-csv-help"></label>' +
+    '<small id="training-csv-help">Titel ist Pflicht. Aktiv ist optional (Ja/Nein). Verwende Komma oder Semikolon als Trennzeichen.</small>' +
+    '<button class="primary">Ausbildungsinhalte speichern</button></form>';
+}
+
+function peopleConfig() {
+  const own = data.people.filter(person => person.unit === editUnit());
+  const columns = personColumns.slice(1);
+  const cells = person => columns.map(([key, label]) => '<td><input name="roster-' + esc(person.id + '-' + key) +
+    '" value="' + esc(person[key]) + '" aria-label="' + esc(label + ' · ' + (person.name || 'Neue Person')) +
+    '"' + (person.id !== 'new' && key === 'name' ? ' required' : '') +
+    (person.id === 'new' && key === 'name' ? ' placeholder="Neue Person"' : '') + '></td>').join('');
+  const rows = own.map(person => '<tr>' + cells(person) + '<td><input type="checkbox" name="removePerson" value="' +
+    esc(person.id) + '" aria-label="' + esc(person.name + ' entfernen') + '"></td></tr>').join('');
+  return '<h2>Personenliste · ' + unitMark(editUnit()) + '</h2><form class="form config-table-form" data-people-config>' +
+    '<div class="table-scroll"><table><thead><tr>' + columns.map(([, label]) => '<th scope="col">' + label + '</th>').join('') +
+    '<th scope="col">Entfernen</th></tr></thead><tbody>' + rows +
+    '<tr>' + cells({id:'new'}) + '<td>–</td></tr></tbody></table></div>' +
+    '<label class="config-import">Personen per CSV importieren<input type="file" name="peopleCsv" accept=".csv,text/csv" aria-describedby="people-csv-help"></label>' +
+    '<small id="people-csv-help">Name ist Pflicht. Optionale Spalten sind Grad, Funktion, Stao, Kommentar und Zug.</small>' +
+    '<button class="primary">Personenliste speichern</button></form>';
+}
+
+function csvKey(value) {
+  return value.trim().normalize('NFKC').toLocaleLowerCase('de-CH');
+}
+
+function parseConfigCsv(input) {
+  const text = input.replace(/^\uFEFF/, '').trim();
+  if (!text) throw new Error('Die CSV-Datei ist leer.');
+  const header = text.split(/\r\n|\n|\r/, 1)[0].replace(/"(?:[^"]|"")*"/g, '');
+  const delimiter = (header.match(/;/g) ?? []).length > (header.match(/,/g) ?? []).length ? ';' : ',';
+  const rows = [];
+  let row = [];
+  let cell = '';
+  let quoted = false;
+  let closed = false;
+  for (let index = 0; index <= text.length; index++) {
+    const char = text[index];
+    if (quoted) {
+      if (char === undefined) throw new Error('Ein CSV-Textfeld hat kein schliessendes Anführungszeichen.');
+      if (char !== '"') cell += char;
+      else if (text[index + 1] === '"') { cell += '"'; index++; }
+      else { quoted = false; closed = true; }
+      continue;
+    }
+    const lineEnd = char === undefined || char === '\r' || char === '\n';
+    if (char === delimiter || lineEnd) {
+      row.push(cell.trim());
+      cell = '';
+      closed = false;
+      if (lineEnd) {
+        if (row.some(Boolean)) rows.push(row);
+        row = [];
+        if (char === '\r' && text[index + 1] === '\n') index++;
+      }
+    } else if (closed) {
+      if (char !== ' ' && char !== '\t') throw new Error('Ungültige Anführungszeichen in der CSV-Datei.');
+    } else if (char === '"' && !cell.trim()) {
+      cell = '';
+      quoted = true;
+    } else if (char === '"') {
+      throw new Error('Ungültige Anführungszeichen in der CSV-Datei.');
+    } else {
+      cell += char;
+    }
+  }
+  const columns = rows.shift()?.map(csvKey) ?? [];
+  if (!columns.length || columns.some(column => !column) || new Set(columns).size !== columns.length) {
+    throw new Error('Die CSV-Datei braucht eindeutige Spaltenüberschriften.');
+  }
+  return rows.map((values, index) => {
+    if (values.length !== columns.length) throw new Error('Falsche Spaltenzahl im CSV-Datensatz ' + (index + 1) + '.');
+    return Object.fromEntries(columns.map((column, position) => [column, values[position]]));
+  });
+}
+
+async function readConfigCsv(form, file) {
+  if (!file?.name) return [];
+  if (form.dataset.csvBusy) return null;
+  form.dataset.csvBusy = 'true';
+  const button = form.querySelector('button.primary');
+  button.disabled = true;
+  try {
+    return parseConfigCsv(await file.text());
+  } catch (error) {
+    notice.textContent = error instanceof Error ? error.message : 'Die CSV-Datei konnte nicht gelesen werden.';
+    return null;
+  } finally {
+    delete form.dataset.csvBusy;
+    button.disabled = false;
+  }
+}
+
+async function saveTrainingCatalog(form, fields, read) {
+  const imported = await readConfigCsv(form, fields.get('trainingCsv'));
+  if (!imported || !form.isConnected || view !== 'kp') return;
+  const active = new Set(fields.getAll('activeLesson'));
+  const updated = data.lessonCatalog.map(lesson => ({
+    ...lesson, title:read('lesson-title-' + lesson.id), active:active.has(lesson.id)
+  }));
+  const titles = read('newLessons').split(/\r?\n/).map(title => title.trim()).filter(Boolean);
+  const allTitles = [...updated.map(lesson => lesson.title), ...titles];
+  if (allTitles.some(title => !title || title.length > 120) || new Set(allTitles.map(csvKey)).size !== allTitles.length) {
+    notice.textContent = 'Gib eindeutige Titel mit höchstens 120 Zeichen ein.';
+    return;
+  }
+  for (const title of titles) updated.push({id:crypto.randomUUID(), title, active:true});
+  const byTitle = new Map(updated.map(lesson => [csvKey(lesson.title), lesson]));
+  const seen = new Set();
+  const yes = ['1', 'ja', 'true', 'aktiv'];
+  const no = ['0', 'nein', 'false', 'inaktiv'];
+  for (const row of imported) {
+    const title = row.titel || row.ausbildungsinhalt || row.name;
+    const key = csvKey(title || '');
+    const enabled = csvKey(row.aktiv || '');
+    if (!key || title.length > 120 || seen.has(key) || (enabled && !yes.includes(enabled) && !no.includes(enabled))) {
+      notice.textContent = 'Die CSV-Datei braucht eindeutige Titel und gültige Aktiv-Werte (Ja oder Nein).';
+      return;
+    }
+    seen.add(key);
+    const existing = byTitle.get(key);
+    if (existing) {
+      if (enabled) existing.active = yes.includes(enabled);
+    } else {
+      updated.push({id:crypto.randomUUID(), title, active:!enabled || yes.includes(enabled)});
+    }
+  }
+  data.lessonCatalog = updated;
+  save(imported.length ? imported.length + ' CSV-Datensätze verarbeitet.' : 'Ausbildungsinhalte für alle Züge gespeichert.');
+}
+
+async function savePeopleConfig(form, fields, read) {
+  const unit = editUnit();
+  if (!unit) return;
+  const imported = await readConfigCsv(form, fields.get('peopleCsv'));
+  if (!imported || !form.isConnected || unit !== editUnit()) return;
+  const previous = data.people.filter(person => person.unit === unit);
+  const checked = new Set(fields.getAll('removePerson'));
+  const columns = personColumns.slice(1);
+  const fromForm = id => Object.fromEntries(columns.map(([key]) => [key, read('roster-' + id + '-' + key)]));
+  const updated = previous.filter(person => !checked.has(person.id)).map(person => ({...person, ...fromForm(person.id)}));
+  const newPerson = fromForm('new');
+  const defaultLocation = preferences().locations[0] || '';
+  if (newPerson.name) updated.push({...newPerson, unit, id:crypto.randomUUID(), location:newPerson.location || defaultLocation});
+  if (updated.some(person => !person.name) || (!newPerson.name && Object.values(newPerson).some(Boolean))) {
+    notice.textContent = 'Gib für jede Person einen Namen ein.';
+    return;
+  }
+  const seen = new Set();
+  for (const row of imported) {
+    const key = csvKey(row.name || '');
+    if (!key || seen.has(key) || (row.zug && csvKey(row.zug) !== csvKey(unit))) {
+      notice.textContent = 'Die CSV-Datei braucht eindeutige Namen und darf nur Personen des eigenen Zugs enthalten.';
+      return;
+    }
+    seen.add(key);
+    const matches = updated.filter(person => csvKey(person.name) === key);
+    if (matches.length > 1) {
+      notice.textContent = 'Der Name «' + row.name + '» ist in der Personenliste mehrdeutig.';
+      return;
+    }
+    const values = Object.fromEntries(columns.filter(([, label]) => Object.hasOwn(row, csvKey(label)))
+      .map(([field, label]) => [field, row[csvKey(label)]]));
+    if (matches.length) Object.assign(matches[0], values);
+    else updated.push({id:crypto.randomUUID(), unit, rank:'', role:'', comment:'', location:defaultLocation, ...values});
+  }
+  for (const vehicle of data.vehicles.filter(vehicle => vehicle.unit === unit)) {
+    for (const field of vehicleCrewKeys) {
+      const member = vehicleCrewMember(previous, vehicle[field]);
+      if (!member || !checked.has(member.id)) continue;
+      vehicle[field] = '';
+      vehicle.updatedAt = new Date().toISOString();
+    }
+  }
+  data.people = [...data.people.filter(person => person.unit !== unit), ...updated];
+  personEditing = '';
+  save(imported.length ? imported.length + ' CSV-Datensätze verarbeitet.' : 'Personenliste gespeichert.', unit);
 }
 
 function featureRequests(admin = false) {
@@ -690,6 +1080,11 @@ function config() {
     statusChapterOptions(kp).map(([key, label]) =>
       '<label><input type="checkbox" name="statusChapter" value="' + key + '"' +
       (visible.includes(key) ? ' checked' : '') + '>' + label + '</label>').join('') + '</fieldset>';
+  const missionSettings = view === 'admin' ? '' :
+    '<label>Missionsverantwortliche<textarea name="missionOwners" rows="8" required aria-describedby="mission-owners-help">' +
+    esc(missionOwners().map(missionOwnerValue).join('\n')) + '</textarea></label>' +
+    '<small id="mission-owners-help">Eine Zuordnung pro Zeile, etwa Hptfw | Kdo Z. Einheiten: ' +
+    esc(missionUnits.join(', ')) + '.</small>';
   return '<h2>Konfiguration</h2><p>Die Einstellungen gelten für dein Konto. Gib für Auswahllisten einen Wert pro Zeile ein.</p>' +
     '<form class="form" data-config><label>Stao-Auswahlliste<textarea name="locations" rows="5" required>' +
     esc(preferences().locations.join('\n')) + '</textarea></label><label>To-do-Zuweisungen<textarea name="assignees" rows="6">' +
@@ -697,7 +1092,23 @@ function config() {
     '<label>Warnschwelle für Tank, Munition und Material (%)<input type="number" name="vehicleWarningThreshold"' +
     ' min="0" max="100" step="1" required value="' + vehicleWarningThreshold() + '" aria-describedby="vehicle-warning-help"></label>' +
     '<small id="vehicle-warning-help">Werte bis und mit dieser Schwelle werden rot markiert.</small>' +
-    statusSettings + '<button class="primary">Einstellungen speichern</button></form>';
+    missionSettings + statusSettings + '<button class="primary">Einstellungen speichern</button></form>';
+}
+
+const settingsSections = [
+  ['config', 'Einstellungen'], ['training-config', 'Ausbildungsinhalte'], ['people-config', 'Personen'],
+  ['requests', 'Feature Requests']
+];
+
+function settingsPage() {
+  const tabs = settingsSections.filter(([id]) =>
+    (id !== 'training-config' || view === 'kp') && (id !== 'people-config' || view === 'zug'));
+  const selected = tabs.some(([id]) => id === section) ? section : 'config';
+  const menu = tabs.map(([id, label]) => '<button type="button" data-section="' + id + '" aria-pressed="' +
+    (selected === id) + '">' + label + '</button>').join('');
+  const pages = {config, 'training-config':trainingConfig, 'people-config':peopleConfig,
+    requests:() => featureRequests(view === 'admin')};
+  return '<nav data-settings-menu aria-label="Konfigurationsmenü">' + menu + '</nav>' + pages[selected]();
 }
 
 function minutes(time) {
@@ -715,31 +1126,110 @@ function zurichDate() {
   return fields.year + '-' + fields.month + '-' + fields.day;
 }
 
+function missionDestination(entry) {
+  return entry.missionUnit === 'TaskForce' ? entry.responsibleUnit : entry.missionUnit || entry.responsibleUnit;
+}
+
 function visibleEntry(entry, kp) {
   if (kp) return true;
-  if (entry.kind === 'vorhaben') return entry.responsibleUnit === previewUnit;
+  if (entry.kind === 'vorhaben') return missionDestination(entry) === previewUnit;
   return !entry.unit || entry.unit === previewUnit;
 }
 
-function projectFields(entry) {
-  const allowedUnits = view === 'kp' ? units : [previewUnit];
-  const responsible = entry?.responsibleUnit || editUnit();
-  return '<label>Verantwortlicher Zug<select name="responsibleUnit" required>' +
-    (view === 'kp' ? '<option value="">Zug auswählen</option>' : '') +
-    options(allowedUnits, responsible) + '</select></label>';
+function missionOwners() {
+  return preferences().missionOwners ?? defaultMissionOwners;
 }
 
-function entryForm(entry, block, kind, date) {
-  const project = kind === 'vorhaben';
+function missionOwnerValue({name, unit}) {
+  return name + ' | ' + unit;
+}
+
+function listedMissionOwners(entry) {
+  const owners = missionOwners();
+  const saved = {name:entry?.responsible || entry?.responsibleUnit, unit:entry?.responsibleUnit};
+  return saved.name && missionUnits.includes(saved.unit) &&
+    !owners.some(owner => owner.name === saved.name && owner.unit === saved.unit) ? [...owners, saved] : owners;
+}
+
+function missionStatus(entry) {
+  return missionStates.includes(entry?.missionState) ? entry.missionState : missionStates[0];
+}
+
+function missionStatusBadge(entry) {
+  const state = missionStatus(entry);
+  return '<span class="mission-state" data-state="' + esc(state) + '">' + esc(state) + '</span>';
+}
+
+function missionFiles(entry, editable) {
+  const files = entry?.attachments ?? [];
+  return files.length ? '<ul class="mission-files">' + files.map(file =>
+    '<li><button type="button" class="secondary" data-mission-download="' + esc(file.id) + '">' +
+    esc(file.name) + '</button>' + (editable ? '<label><input type="checkbox" name="removeAttachment" value="' +
+      esc(file.id) + '">Entfernen</label>' : '') + '</li>').join('') + '</ul>' : '';
+}
+
+function missionForm(entry, date, placement) {
+  const selectedUnit = entry?.missionUnit || entry?.responsibleUnit || (placement ? 'TaskForce' : editUnit() || 'Kp Kdt');
+  const previousOwner = missionOwnerValue({name:entry?.responsible || entry?.responsibleUnit, unit:entry?.responsibleUnit});
+  const defaultUnit = placement?.unit || selectedUnit;
+  const selectedOwner = entry ? previousOwner : missionOwnerValue({name:defaultUnit, unit:defaultUnit});
+  const endDate = entry?.end === '24:00' ? offsetMatrixDate(entry.endDate || date, 1) : entry?.endDate || date;
+  const category = placement?.category || matrixCategory(entry);
+  const lineUnit = selectedUnit === 'TaskForce'
+    ? (view === 'zug' ? editUnit() : entry?.responsibleUnit || placement?.unit) : selectedUnit;
+  const responsible = listedMissionOwners(entry).map(owner => {
+    const value = missionOwnerValue(owner);
+    const excluded = selectedUnit === 'TaskForce' && !units.includes(owner.unit);
+    const label = owner.name === owner.unit ? owner.name : owner.name + ' · ' + owner.unit;
+    return '<option value="' + esc(value) + '" data-owner-unit="' + esc(owner.unit) + '"' +
+      (value === selectedOwner ? ' selected' : '') + (excluded ? ' disabled hidden' : '') + '>' + esc(label) + '</option>';
+  }).join('');
+  const resources = missionResources.map(([key, label]) => '<label>' + label + '<input name="' + key +
+    '" value="' + esc(entry?.resources?.[key]) + '" maxlength="200"></label>');
+  return '<form class="form" data-mission-form data-entry-id="' + esc(entry?.id) + '">' +
+    '<div class="mission-fields"><label class="mission-wide">Titel<input name="title" required value="' + esc(entry?.title) + '"></label>' +
+    '<label>Startdatum<input type="date" name="date" data-mission-start-date required value="' + esc(date) + '"></label>' +
+    '<label>Startzeit<input type="time" name="start" required value="' +
+    esc(entry?.start || (placement ? clockTime(placement.start) : '')) + '"></label>' +
+    '<label>Enddatum<input type="date" name="endDate" min="' + esc(date) + '" required value="' + esc(endDate) + '"></label>' +
+    '<label>Endzeit<input type="time" name="end" required value="' + esc(entry?.end === '24:00' ? '00:00' :
+      entry?.end || (placement ? clockTime(Math.min(placement.start + 30, 1439)) : '')) + '"></label>' +
+    matrixCategoryField(category) +
+    '<label>Unit<select name="missionUnit" data-mission-unit required>' + options([...missionUnits, 'TaskForce'], selectedUnit) + '</select></label>' +
+    (view === 'kp' ? '<label>Verantwortlich<select name="missionOwner" data-mission-owner required>' +
+      '<option value="">Verantwortlich auswählen</option>' + responsible + '</select></label>' : '') +
+    matrixLineField(lineUnit, matrixFormLine(entry, category, placement), selectedUnit === 'TaskForce',
+      view === 'zug' ? 'Verantwortlich' : 'Verantwortliche Linie') +
+    '<label>Status<select name="missionState" required>' + options(missionStates, missionStatus(entry)) + '</select></label>' +
+    resources.slice(0, 2).join('') + '<fieldset class="mission-personnel mission-wide"><legend>Personal</legend>' +
+    resources.slice(2, 5).join('') + '</fieldset>' + resources[5] +
+    '<label class="mission-wide">Details<textarea name="details" rows="3" maxlength="1000">' + esc(entry?.details) +
+    '</textarea></label><label class="mission-wide">Anhänge und Fotos<input type="file" name="attachments" multiple></label></div>' +
+    missionFiles(entry, true) + '<p data-entry-error role="alert" class="entry-error"></p><div class="matrix-actions">' +
+    '<button class="primary">Speichern</button><button type="button" class="secondary" data-close-entry>Abbrechen</button>' +
+    (entry ? '<button type="button" class="secondary" data-remove="' + esc(entry.id) + '">Löschen</button>' : '') + '</div></form>';
+}
+
+function entryForm(entry, block, date, category, placement) {
+  const start = placement?.start;
+  const unit = placement?.unit || entry?.unit || editUnit() || 'Kp Kdt';
+  const owner = entry?.owner || (placement?.lane ? matrixLaneTitle(category, unit, placement.lane) : '') ||
+    (placement ? unit : '');
   return '<form class="form" data-entry="' + esc(entry?.id || '') + '" data-block="' + esc(block) +
-    '" data-kind="' + kind + '"><label>' + (project ? 'Titel' : 'Was') +
+    '" data-entry-unit="' + esc(placement?.unit || entry?.unit) + '" data-entry-lane="' +
+    esc(placement?.lane || entry?.laneId) + '"><label>Was' +
     '<input name="title" required value="' + esc(entry?.title) + '"></label>' +
     '<label>Datum<input type="date" name="date" required value="' + esc(date) + '"></label>' +
-    (project ? projectFields(entry) : '') +
-    '<div class="matrix-times"><label>Start<input type="time" name="start" required value="' + esc(entry?.start) + '"></label>' +
+    matrixCategoryField(category) +
+    '<div class="matrix-times"><label>Start<input type="time" name="start" required value="' +
+    esc(entry?.start || (start === undefined ? '' : clockTime(start))) + '"></label>' +
     '<label>Ende<input type="text" name="end" inputmode="text" maxlength="5" placeholder="HH:MM" required value="' +
-    esc(entry?.end) + '"></label></div>' +
-    (project ? '' : '<label>Verantwortlich<input name="owner" required value="' + esc(entry?.owner) + '"></label>') +
+    esc(entry?.end || (start === undefined ? '' : clockTime(Math.min(start + 30, 1440)))) + '"></label></div>' +
+    '<label>Status<select name="entryState" required>' + options(missionStates, missionStatus(entry)) + '</select></label>' +
+    (view === 'zug' ? '<input type="hidden" name="owner" value="' + esc(owner || unit) + '">' :
+      '<label>Verantwortlich<input name="owner" required value="' + esc(owner) + '"></label>') +
+    matrixLineField(unit, matrixFormLine(entry, category, placement), false,
+      view === 'zug' ? 'Verantwortlich' : 'Verantwortliche Linie') +
     '<label>Details<textarea name="details" rows="4" maxlength="1000">' + esc(entry?.details) + '</textarea></label>' +
     '<p data-entry-error role="alert" class="entry-error"></p><div class="matrix-actions">' +
     '<button class="primary">Speichern</button><button type="button" class="secondary" data-close-entry>Abbrechen</button>' +
@@ -748,60 +1238,332 @@ function entryForm(entry, block, kind, date) {
 }
 
 function canEditEntry(entry) {
-  return view === 'kp' ? entry.block === 'Rahmenprogramm' || entry.block === 'Allgemein' :
+  if (entry.kind === 'vorhaben') {
+    if (view !== 'kp' && view !== 'zug') return false;
+    return [entry.createdBy, missionDestination(entry)].includes(accountKey()) ||
+      (view === 'kp' && !entry.createdBy && entry.block === 'Allgemein');
+  }
+  return view === 'kp' ? entry.block === 'Rahmenprogramm' || entry.block === 'Allgemein' ||
+    (entry.block === 'Züge' && entry.createdBy === 'Kp Kdt') :
     view === 'zug' && entry.block === 'Züge' && entry.unit === editUnit();
 }
 
-function openEntryDialog(entry, block, kind = entry?.kind || 'zeitblock', date = entry ? entry.date || data.matrixBaseDate : visibleMatrixDate()) {
+function openEntryDialog(entry, block, kind = entry?.kind || 'zeitblock',
+  date = entry ? entry.date || data.matrixBaseDate : visibleMatrixDate(), category = matrixCategory(entry || {block}), placement) {
   const dialog = content.querySelector('#entry-dialog');
   const canEdit = !entry || canEditEntry(entry);
-  dialog.innerHTML = '<h2 id="entry-dialog-title">' + (kind === 'vorhaben' ? (entry ? 'Vorhaben' : 'Vorhaben hinzufügen') : (entry ? 'Zeitblock' : 'Zeitblock hinzufügen')) + '</h2><p>' +
-    esc(block) + '</p>' + (canEdit ? entryForm(entry, block, kind, date) :
+  if (kind === 'vorhaben') {
+    dialog.innerHTML = '<h2 id="entry-dialog-title">' + (entry ? 'Mission' : 'New Mission') + '</h2>' +
+      (canEdit ? missionForm(entry, date, placement) : '<dl>' + [
+        ['Titel', entry.title], ['Kategorie', matrixCategory(entry)], ['Start', date + ' · ' + entry.start],
+        ['Ende', (entry.endDate || date) + ' · ' + entry.end], ['Unit', entry.missionUnit || missionDestination(entry)],
+        ['Verantwortlich', entry.responsible || entry.responsibleUnit], ...missionResources.map(([key, label]) =>
+          [label, entry.resources?.[key]]), ['Details', entry.details]
+      ].map(([label, value]) => '<dt>' + label + '</dt><dd class="preserve-lines">' + esc(value || '–') + '</dd>').join('') +
+        '<dt>Status</dt><dd>' + missionStatusBadge(entry) + '</dd></dl>' + missionFiles(entry, false) +
+        '<p data-entry-error role="alert" class="entry-error"></p>' +
+        '<button type="button" class="secondary" data-close-entry>Schliessen</button>');
+    if (entry) dialog.dataset.missionId = entry.id;
+    else delete dialog.dataset.missionId;
+    dialog.showModal();
+    return;
+  }
+  delete dialog.dataset.missionId;
+  dialog.innerHTML = '<h2 id="entry-dialog-title">' + (entry ? 'Zeitblock' : 'Zeitblock hinzufügen') + '</h2><p>' +
+    esc(category) + (placement?.unit ? ' · ' + unitMark(placement.unit) : '') + '</p>' +
+    (canEdit ? entryForm(entry, block, date, category, placement) :
       '<dl><dt>Was</dt><dd>' + esc(entry.title) + '</dd><dt>Zeit</dt><dd>' + esc(entry.start + '–' + entry.end) +
       '</dd><dt>Verantwortlich</dt><dd>' + esc(entry.responsibleUnit || entry.owner) + '</dd>' +
-      '<dt>Datum</dt><dd>' + esc(date) + '</dd>' + '<dt>Details</dt><dd class="preserve-lines">' +
+      '<dt>Datum</dt><dd>' + esc(date) + '</dd><dt>Status</dt><dd>' + missionStatusBadge(entry) +
+      '</dd><dt>Details</dt><dd class="preserve-lines">' +
       esc(entry.details || '–') + '</dd></dl><button type="button" class="secondary" data-close-entry>Schliessen</button>');
   dialog.showModal();
 }
 
 
-const matrixBlocks = ['Rahmenprogramm', 'Züge', 'Allgemein'];
-const dayFormat = new Intl.DateTimeFormat('de-CH', {weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC'});
-const dayHours = Array.from({length: 25}, (_, hour) => '<span>' + clockTime(hour * 60) + '</span>').join('');
+const matrixCategories = {'Führung':'fuehrung', ROT:'rot', BLAU:'blau', Andere:'andere'};
+function matrixCategory(entry) {
+  if (Object.hasOwn(matrixCategories, entry?.category)) return entry.category;
+  return entry?.block === 'Rahmenprogramm' ? 'Führung' : 'Andere';
+}
 
-function matrixDayDate(offset) {
-  const day = new Date(matrixDate + 'T00:00:00Z');
+function matrixCategoryField(category) {
+  return '<label>Kategorie<select name="category" required>' +
+    options(Object.keys(matrixCategories), category) + '</select></label>';
+}
+const dayFormat = new Intl.DateTimeFormat('de-CH', {weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC'});
+const dayHours = Array.from({length: 24}, (_, hour) => '<span>' + clockTime(hour * 60) + '</span>').join('');
+
+function offsetMatrixDate(date, offset) {
+  const day = new Date(date + 'T00:00:00Z');
   day.setUTCDate(day.getUTCDate() + offset);
   return day.toISOString().slice(0, 10);
 }
 
-function matrixDay(kp, date) {
-  const entries = data.entries.filter(entry => (entry.date || data.matrixBaseDate) === date && visibleEntry(entry, kp));
-  const dayLabel = dayFormat.format(new Date(date + 'T00:00:00Z'));
-  return '<section class="timeline matrix-day" data-day="' + esc(date) + '" data-start="0" data-span="1440">' +
-    '<h3 class="matrix-day-title"><time datetime="' + esc(date) + '">' + esc(dayLabel) + '</time></h3>' +
-    '<div class="hours">' + dayHours + '</div>' + matrixBlocks.map((block, index) => {
-      const canAdd = canEditEntry({block, unit: editUnit()});
-      const rows = entries.filter(entry => entry.block === block).sort((a, b) => a.start.localeCompare(b.start));
-      const tracks = rows.map(entry => {
-        const left = minutes(entry.start) / 1440 * 100;
-        const width = (minutes(entry.end) - minutes(entry.start)) / 1440 * 100;
-        const label = esc([entry.kind === 'vorhaben' ? entry.responsibleUnit : entry.unit, entry.title,
-          entry.start + '–' + entry.end, entry.kind === 'vorhaben' ? '' : entry.owner].filter(Boolean).join(' · '));
-        return '<div class="matrix-row"><div class="track"><button type="button" data-open-entry="' + esc(entry.id) +
-          '" class="bar color-' + index + (canEditEntry(entry) ? ' movable' : '') + '" style="left:' + left +
-          '%;width:' + width + '%" aria-label="' + label + '">' + esc(entry.title) +
-          '</button></div><span class="matrix-label">' + label + '</span></div>';
-      }).join('');
-      return '<section class="block"><div class="block-head"><h4>' + block + '</h4>' +
-        (canAdd ? '<button type="button" class="secondary" data-add-block="' + block + '" data-entry-date="' +
-          esc(date) + '">+ Zeitblock</button>' : '') + '</div>' + tracks + '</section>';
-    }).join('') + '</section>';
+function matrixDayDate(offset) {
+  return offsetMatrixDate(matrixDate, offset);
+}
+
+function matrixEntryUnit(entry) {
+  return (entry.kind === 'vorhaben' ? missionDestination(entry) : entry.unit) || '';
+}
+
+function matrixOrigin(entry) {
+  const author = entry.createdBy || entry.unit || 'Kp Kdt';
+  if (author === 'Kp Kdt') return {symbol:'◆', name:'Kp Kdt'};
+  return author === accountKey() ? {symbol:'●', name:'Ich'} : {symbol:'◇', name:author};
+}
+
+function matrixDayStart(date) {
+  return Date.parse(date + 'T00:00:00Z') / 60000;
+}
+
+function matrixEntryTimes(entry) {
+  const date = entry.date || data.matrixBaseDate;
+  return {
+    start:matrixDayStart(date) + minutes(entry.start),
+    end:matrixDayStart(entry.kind === 'vorhaben' ? entry.endDate || date : date) + minutes(entry.end)
+  };
+}
+
+function matrixBar({entry, start, end}, slot, color) {
+  const editable = canEditEntry(entry);
+  const gridStart = matrixDayStart(matrixDate);
+  const gridEnd = gridStart + matrixDayCount * 1440;
+  const scale = matrixDayCount * 14.4;
+  const left = Math.max(gridStart, start);
+  const right = Math.min(gridEnd, end);
+  const origin = matrixOrigin(entry);
+  const unit = matrixEntryUnit(entry);
+  const from = matrixDayParts(start);
+  const to = matrixDayParts(end);
+  const time = from.date === to.date ? from.time + '–' + to.time :
+    from.date + ' ' + from.time + ' bis ' + to.date + ' ' + to.time;
+  const label = [unit, entry.title, time, missionStatus(entry), 'Erstellt: ' + origin.name]
+    .filter(Boolean).join(' · ');
+  const handle = edge => '<span class="matrix-handle" data-resize="' + edge + '" aria-hidden="true"></span>';
+  return '<button type="button" data-open-entry="' + esc(entry.id) + '" class="bar color-' + color +
+    (editable ? ' movable' : '') + '"' + (units.includes(unit) ? ' data-unit-color="' + esc(unit) + '"' : '') +
+    ' aria-pressed="' + (matrixSelection === entry.id) + '" style="--matrix-slot:' + slot + ';left:' +
+    ((left - gridStart) / scale) + '%;width:' + ((right - left) / scale) +
+    '%" title="' + esc(label) + '" aria-label="' + esc(label) + '"><span class="matrix-bar-text">' +
+    '<span class="matrix-origin" aria-hidden="true">' + origin.symbol + '</span><span class="matrix-bar-title">' +
+    esc(entry.title) + '</span> ' + missionStatusBadge(entry) + '</span>' +
+    (editable && start >= gridStart ? handle('start') : '') +
+    (editable && end <= gridEnd ? handle('end') : '') + '</button>';
+}
+
+function continuousMatrixLane(rows, category, color, label, unit = '', lane = '') {
+  const ends = [];
+  const markup = rows.map(row => {
+    let slot = ends.findIndex(end => end <= row.start);
+    if (slot < 0) slot = ends.length;
+    ends[slot] = row.end;
+    return matrixBar(row, slot, color);
+  }).join('');
+  const addBlock = matrixTrackWritable({category, unit}) ? '<button type="button" class="secondary" data-matrix-add-block' +
+    ' data-category="' + esc(category) + '" data-unit="' + esc(unit) + '" data-lane="' + esc(lane) +
+    '" aria-label="Neuer Block auf dieser Linie">+</button>' : '';
+  return '<div class="matrix-lane"><div class="matrix-lane-label">' + label + addBlock + '</div>' +
+    '<div class="track" tabindex="-1" data-matrix-track data-category="' + esc(category) + '" data-unit="' +
+    esc(unit) + '" data-lane="' + esc(lane) + '" style="--matrix-tracks:' + Math.max(1, ends.length) +
+    '">' + markup + '</div></div>';
+}
+
+function blueMatrixLanes(unit) {
+  const extra = data.matrixLanes[unit] ?? [];
+  const standard = ['Patr12', 'Patr34'];
+  const lanes = [{id:'main', title:'Zfhr'}];
+  for (const [index, title] of standard.entries()) {
+    const previous = extra[index];
+    lanes.push(previous
+      ? {...previous, title:previous.title === 'Linie ' + (index + 2) ? title : previous.title}
+      : {id:title.toLowerCase(), title});
+  }
+  return [...lanes, ...extra.slice(standard.length)];
+}
+
+function canRenameMatrixLane(unit) {
+  return view === 'kp' || (view === 'zug' && unit === editUnit());
+}
+
+function matrixLaneNameKey(category, unit, lane) {
+  return [category, unit, lane].join('|');
+}
+
+function categoryMatrixLanes(category, unit) {
+  return data.matrixCategoryLanes[matrixLaneNameKey(category, unit, 'extra')] ?? [];
+}
+
+function matrixLaneDefault(category, unit, lane) {
+  if (lane === 'taskforce' && units.includes(unit)) return 'TaskForce';
+  if (lane === 'general' && category === 'Andere' && missionUnits.includes(unit)) return 'TaskForce';
+  const lanes = category === 'BLAU' && units.includes(unit) ? blueMatrixLanes(unit) : categoryMatrixLanes(category, unit);
+  return lanes.find(item => item.id === lane)?.title;
+}
+
+function matrixLaneTitle(category, unit, lane) {
+  return data.matrixLaneNames[matrixLaneNameKey(category, unit, lane)] || matrixLaneDefault(category, unit, lane);
+}
+
+function matrixLaneName(category, unit, lane) {
+  const fallback = matrixLaneDefault(category, unit, lane) || 'Zeitblöcke';
+  const value = matrixLaneTitle(category, unit, lane) || fallback;
+  if (!canRenameMatrixLane(unit)) return '<strong>' + esc(value) + '</strong>';
+  return '<input class="matrix-lane-title" type="text" maxlength="64" data-matrix-lane-name data-category="' +
+    esc(category) + '" data-unit="' + esc(unit) + '" data-lane="' + esc(lane) + '" value="' + esc(value) +
+    '" aria-label="' + esc('Zeilenname für ' + unit + ' · ' + fallback) + '">';
+}
+
+function renameMatrixLane(field) {
+  const {category, unit, lane} = field.dataset;
+  const fallback = Object.hasOwn(matrixCategories, category) && matrixLaneDefault(category, unit, lane);
+  if (!fallback || !canRenameMatrixLane(unit)) return;
+  const key = matrixLaneNameKey(category, unit, lane);
+  const title = field.value.trim().slice(0, 64) || fallback;
+  field.value = title;
+  if (title === (data.matrixLaneNames[key] || fallback)) return;
+  if (title === fallback) delete data.matrixLaneNames[key];
+  else data.matrixLaneNames[key] = title;
+  save('Zeilenname gespeichert.', undefined, false);
+}
+
+function assignedMatrixLane(entry) {
+  return entry?.laneId || (entry?.missionUnit === 'TaskForce' ? 'taskforce' : 'main');
+}
+
+function hasMatrixTaskForce(category, unit) {
+  return Boolean(data.matrixLaneNames[matrixLaneNameKey(category, unit, 'taskforce')]) ||
+    data.entries.some(entry => matrixEntryUnit(entry) === unit && matrixCategory(entry) === category &&
+      assignedMatrixLane(entry) === 'taskforce');
+}
+
+function matrixResponsibleLines(unit, offerTaskForce = false) {
+  if (!missionUnits.includes(unit)) return [];
+  const blue = (units.includes(unit) ? blueMatrixLanes(unit) : []).map(({id}) => ({
+    category:'BLAU', lane:id, title:matrixLaneTitle('BLAU', unit, id)
+  }));
+  const taskForce = Object.keys(matrixCategories).filter(category =>
+    units.includes(unit) && (offerTaskForce || hasMatrixTaskForce(category, unit))).map(category => {
+    const name = matrixLaneTitle(category, unit, 'taskforce');
+    return {category, lane:'taskforce', name, title:name + ' · ' + category};
+  });
+  const extra = Object.keys(matrixCategories).flatMap(category => categoryMatrixLanes(category, unit).map(({id}) => {
+    const name = matrixLaneTitle(category, unit, id);
+    return {category, lane:id, name, title:name + ' · ' + category};
+  }));
+  return [...blue, ...taskForce, ...extra];
+}
+
+function matrixLineValue({category, lane}) {
+  return category + '|' + lane;
+}
+
+function matrixLineOptions(lines, selected) {
+  const group = (label, entries) => entries.length ? '<optgroup label="' + label + '">' + entries.map(line => {
+    const value = matrixLineValue(line);
+    return '<option value="' + esc(value) + '" data-line-category="' + esc(line.category) + '"' +
+      (value === selected ? ' selected' : '') + '>' + esc(line.title) + '</option>';
+  }).join('') + '</optgroup>' : '';
+  return '<option value="">Automatisch</option>' +
+    group('BLAU', lines.filter(line => line.category === 'BLAU' && line.lane !== 'taskforce')) +
+    group('TaskForce', lines.filter(line => line.lane === 'taskforce')) +
+    group('Weitere Linien', lines.filter(line => line.category !== 'BLAU' && line.lane !== 'taskforce'));
+}
+
+function matrixLineField(unit, selected, offerTaskForce = false, label = 'Verantwortliche Linie') {
+  const lines = matrixResponsibleLines(unit, offerTaskForce);
+  return '<label data-matrix-line-field' + (lines.length ? '' : ' hidden') +
+    '>' + label + '<select name="responsibleLine" data-responsible-line data-line-unit="' + esc(unit) + '"' +
+    (lines.length ? '' : ' disabled') +
+    '>' + matrixLineOptions(lines, selected) + '</select></label>';
+}
+
+function updateMissionLineField(form) {
+  const missionUnit = form.elements.namedItem('missionUnit').value;
+  const taskForce = missionUnit === 'TaskForce';
+  const owner = form.elements.namedItem('missionOwner')?.selectedOptions[0];
+  const unit = taskForce ? (view === 'zug' ? editUnit() : owner?.dataset.ownerUnit || '') : missionUnit;
+  const select = form.elements.namedItem('responsibleLine');
+  const previous = select.dataset.lineUnit === unit ? select.value : '';
+  const lines = matrixResponsibleLines(unit, taskForce);
+  select.dataset.lineUnit = unit;
+  select.innerHTML = matrixLineOptions(lines, previous);
+  select.closest('[data-matrix-line-field]').hidden = select.disabled = !lines.length;
+}
+
+function resolveMatrixLine(value, unit, offerTaskForce = false) {
+  return value ? matrixResponsibleLines(unit, offerTaskForce).find(line => matrixLineValue(line) === value) : undefined;
+}
+
+function matrixFormLine(entry, category, placement) {
+  const lane = placement?.lane || assignedMatrixLane(entry);
+  return placement?.lane || (entry && (category === 'BLAU' || lane !== 'main'))
+    ? matrixLineValue({category, lane}) : '';
+}
+
+function matrixBlueLanes(rows, kp) {
+  if (kp) return units.map(unit => continuousMatrixLane(rows.filter(({entry}) => matrixEntryUnit(entry) === unit),
+    'BLAU', 'blau', unitMark(unit), unit)).join('');
+  return [previewUnit].map(unit => {
+    const own = rows.filter(({entry}) => matrixEntryUnit(entry) === unit);
+    const lanes = blueMatrixLanes(unit);
+    if (hasMatrixTaskForce('BLAU', unit)) lanes.push({id:'taskforce'});
+    return lanes.map(lane => {
+      const selected = own.filter(({entry}) => assignedMatrixLane(entry) === lane.id);
+      const label = matrixLaneName('BLAU', unit, lane.id) + '<small>' + unitMark(unit) + '</small>';
+      return continuousMatrixLane(selected, 'BLAU', lane.id === 'taskforce' ? 'taskforce' : 'blau', label, unit, lane.id);
+    }).join('');
+  }).join('');
+}
+
+function matrixTimeline(kp) {
+  const start = matrixDayStart(matrixDate);
+  const end = start + matrixDayCount * 1440;
+  const entries = data.entries.filter(entry => visibleEntry(entry, kp)).map(entry => ({entry, ...matrixEntryTimes(entry)}))
+    .filter(row => row.start < end && row.end > start).sort((a, b) => a.start - b.start);
+  const ruler = Array.from({length:matrixDayCount}, (_, offset) => {
+    const date = matrixDayDate(offset);
+    return '<div class="matrix-ruler-day"><time datetime="' + date + '">' +
+      esc(dayFormat.format(new Date(date + 'T00:00:00Z'))) + '</time><div class="matrix-ruler-hours">' + dayHours + '</div></div>';
+  }).join('');
+  return '<div class="matrix-timeline" style="--matrix-day-width:' + (74 * zoom / 100) + 'rem;--matrix-count:' +
+    matrixDayCount + '"><div class="matrix-ruler"><div class="matrix-ruler-label">Zeit</div><div class="matrix-ruler-time">' +
+    ruler + '</div></div>' + Object.entries(matrixCategories).map(([category, color]) => {
+      const rows = entries.filter(({entry}) => matrixCategory(entry) === category);
+      const unitTracks = category === 'BLAU' ? matrixBlueLanes(rows, kp) : '';
+      const generalRows = category === 'BLAU' ? rows.filter(({entry}) => !units.includes(matrixEntryUnit(entry))) : rows;
+      const categoryUnits = kp ? missionUnits : [previewUnit, 'Kp Kdt'];
+      const hasExtraLane = entry => categoryMatrixLanes(category, matrixEntryUnit(entry) || 'Kp Kdt')
+        .some(lane => lane.id === assignedMatrixLane(entry));
+      const regular = generalRows.filter(({entry}) => assignedMatrixLane(entry) !== 'taskforce' && !hasExtraLane(entry));
+      const taskForce = generalRows.filter(({entry}) => assignedMatrixLane(entry) === 'taskforce');
+      const destinations = category === 'BLAU' ? [] : (kp ? units : [previewUnit])
+        .filter(unit => hasMatrixTaskForce(category, unit));
+      const taskForceTracks = destinations.map(unit => continuousMatrixLane(
+        taskForce.filter(({entry}) => matrixEntryUnit(entry) === unit), category, 'taskforce',
+        matrixLaneName(category, unit, 'taskforce') + '<small>' + unitMark(unit) + '</small>', unit, 'taskforce')).join('');
+      const extraTracks = categoryUnits.flatMap(unit => categoryMatrixLanes(category, unit).map(lane => {
+        const assigned = generalRows.filter(({entry}) => (matrixEntryUnit(entry) || 'Kp Kdt') === unit &&
+          assignedMatrixLane(entry) === lane.id);
+        return !kp && unit === 'Kp Kdt' && !assigned.length ? '' :
+          continuousMatrixLane(assigned, category, color, matrixLaneName(category, unit, lane.id) +
+            '<small>' + unitMark(unit) + '</small>', unit, lane.id);
+      })).join('');
+      const regularLabel = category === 'Andere' ? matrixLaneName(category, accountKey(), 'general') :
+        '<span class="matrix-lane-name">Zeitblöcke</span>';
+      const addLine = kp && category === 'BLAU' ? '' : '<button type="button" class="secondary" data-add-matrix-line="' +
+        esc(category) + '">+ Zeile</button>';
+      return '<section class="matrix-category" data-category="' + esc(category) + '"><div class="matrix-category-head"><h3>' +
+        esc(category) + '</h3>' + addLine + '</div>' + unitTracks + (regular.length || !unitTracks ?
+          continuousMatrixLane(regular, category, color, regularLabel) : '') +
+        extraTracks + taskForceTracks + '</section>';
+    }).join('') + '</div>';
 }
 
 function visibleMatrixDate() {
   const viewport = content.querySelector('.timeline-scroll');
-  const day = viewport?.querySelector('.matrix-day');
+  const day = viewport?.querySelector('.matrix-ruler-day');
   if (!day) return matrixDate;
   const offset = Math.floor(viewport.scrollLeft / day.getBoundingClientRect().width);
   return matrixDayDate(Math.min(matrixDayCount - 1, Math.max(0, offset)));
@@ -809,46 +1571,409 @@ function visibleMatrixDate() {
 
 function matrix(kp) {
   return '<h2>Synchromatrix</h2><div class="matrix-toolbar"><label>Startdatum <input type="date" data-matrix-date value="' +
-    esc(matrixDate) + '"></label><button type="button" class="primary" data-add-project>+ Vorhaben</button></div>' +
+    esc(matrixDate) + '"></label><button type="button" class="primary" data-add-project>New Mission</button></div>' +
     '<div class="zoom"><label>Zoom <input aria-label="Zoom" data-zoom type="range" min="100" max="250" step="25" value="' +
     zoom + '"></label><output id="zoom-value">' + zoom + ' %</output></div>' +
+    matrixEditControls() + '<p class="muted">● Ich · ◆ Kp Kdt · ◇ anderer Zug</p>' +
     '<div class="timeline-scroll" tabindex="0" aria-label="Horizontales Zeitraster">' +
-    '<div class="matrix-days" style="--matrix-day-width:' + (74 * zoom / 100) + 'rem">' +
-    Array.from({length: matrixDayCount}, (_, offset) => matrixDay(kp, matrixDayDate(offset))).join('') +
-    '</div></div><dialog id="entry-dialog" aria-labelledby="entry-dialog-title"></dialog>';
+    matrixTimeline(kp) + '</div><div class="matrix-context-menu" data-matrix-context role="menu" aria-label="Linienaktionen" hidden>' +
+    '<button type="button" class="secondary" data-context-new-block role="menuitem">Neuer Block</button></div>' +
+    '<dialog id="entry-dialog" aria-labelledby="entry-dialog-title"></dialog>';
+}
+
+async function missionFileStore(mode, operation) {
+  const database = await new Promise((resolve, reject) => {
+    const request = indexedDB.open('3pdf-mission-files', 1);
+    request.onupgradeneeded = () => request.result.createObjectStore('files');
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  try {
+    return await new Promise((resolve, reject) => {
+      const transaction = database.transaction('files', mode);
+      const result = operation(transaction.objectStore('files'));
+      transaction.oncomplete = () => resolve(result?.result);
+      transaction.onabort = () => reject(transaction.error);
+    });
+  } finally {
+    database.close();
+  }
+}
+
+async function removeMissionFiles(files) {
+  if (!files.length) return;
+  const used = new Set([...data.entries.flatMap(entry => entry.attachments ?? []), ...(matrixClipboard?.attachments ?? [])]
+    .map(file => file.id));
+  const unused = files.filter(file => !used.has(file.id));
+  if (!unused.length) return;
+  try {
+    await missionFileStore('readwrite', store => {
+      for (const file of unused) store.delete(file.id);
+    });
+  } catch {
+    notice.textContent = 'Der Browserspeicher konnte die entfernten Anhänge nicht löschen.';
+  }
+}
+
+async function downloadMissionFile(button) {
+  const dialog = button.closest('dialog');
+  const entry = data.entries.find(candidate => candidate.id === dialog.dataset.missionId);
+  if (!entry || !visibleEntry(entry, view === 'kp')) return;
+  const file = entry.attachments?.find(candidate => candidate.id === button.dataset.missionDownload);
+  if (!file) return;
+  try {
+    const contents = await missionFileStore('readonly', store => store.get(file.id));
+    if (!contents) throw new Error();
+    if (!dialog.open || !dialog.isConnected || !visibleEntry(entry, view === 'kp')) return;
+    const link = document.createElement('a');
+    link.download = file.name;
+    link.href = URL.createObjectURL(contents);
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+  } catch {
+    const error = dialog.querySelector('[data-entry-error]');
+    if (error) error.textContent = 'Der Anhang konnte nicht geladen werden.';
+  }
+}
+
+function moveMatrixToEntry(date) {
+  if (date >= matrixDate && date <= matrixDayDate(matrixDayCount - 1)) return;
+  matrixDate = date;
+  matrixDayCount = 7;
+  const viewport = content.querySelector('.timeline-scroll');
+  if (viewport) viewport.scrollLeft = 0;
+}
+
+function validMissionDate(date) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+  const calendar = new Date(date + 'T00:00:00Z');
+  return Number.isFinite(calendar.valueOf()) && calendar.toISOString().slice(0, 10) === date;
+}
+
+async function submitMission(form, fields, read) {
+  if ((view !== 'zug' && view !== 'kp') || form.dataset.saving) return;
+  const creator = accountKey();
+  const existing = data.entries.find(entry => entry.id === form.dataset.entryId && entry.kind === 'vorhaben');
+  if (form.dataset.entryId && (!existing || !canEditEntry(existing))) return;
+  const error = form.querySelector('[data-entry-error]');
+  const date = read('date');
+  const endDate = read('endDate');
+  const start = read('start');
+  const end = read('end');
+  const timePattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+  if (!validMissionDate(date) || !validMissionDate(endDate) || !timePattern.test(start) ||
+      !timePattern.test(end) || endDate + end <= date + start) {
+    error.textContent = 'Start und Ende müssen gültig sein. Das Ende muss nach dem Start liegen.';
+    return;
+  }
+  const title = read('title');
+  const missionUnit = read('missionUnit');
+  const missionState = read('missionState');
+  const namedOwner = view === 'kp' ?
+    listedMissionOwners(existing).find(owner => missionOwnerValue(owner) === read('missionOwner')) : undefined;
+  const taskForce = missionUnit === 'TaskForce';
+  const destination = taskForce ? (view === 'zug' ? editUnit() : namedOwner?.unit) : missionUnit;
+  if (!title || !missionStates.includes(missionState) || !(taskForce || missionUnits.includes(missionUnit)) ||
+      (view === 'kp' && !namedOwner) || (taskForce && !units.includes(destination))) {
+    error.textContent = 'Gib einen Titel, eine Unit, eine verantwortliche Person oder Funktion und einen Status an.';
+    return;
+  }
+  const selectedLine = read('responsibleLine');
+  const line = resolveMatrixLine(selectedLine, destination, taskForce);
+  if (selectedLine && !line) {
+    error.textContent = 'Wähle eine Linie des zuständigen Zugs.';
+    return;
+  }
+  const previousResponsible = existing && missionDestination(existing) === destination ? existing.responsible : '';
+  const responsible = namedOwner || {name:line?.name || line?.title || previousResponsible || destination, unit:destination};
+  const category = line?.category || read('category') || matrixCategory(existing);
+  if (!Object.hasOwn(matrixCategories, category)) return;
+  const removed = new Set(fields.getAll('removeAttachment'));
+  const previous = existing?.attachments ?? [];
+  const uploads = fields.getAll('attachments').filter(file => file.name);
+  const added = uploads.map(file => ({id:crypto.randomUUID(), name:file.name}));
+  const values = {
+    kind:'vorhaben', title, date, endDate, start, end, missionUnit, missionState, category, laneId:line?.lane || '',
+    unit:destination === 'Kp Kdt' ? '' : destination,
+    block:destination === 'Kp Kdt' ? 'Allgemein' : 'Züge',
+    responsible:responsible.name, responsibleUnit:responsible.unit, owner:responsible.name,
+    createdBy:existing?.createdBy || (existing?.block === 'Allgemein' ? 'Kp Kdt' : existing?.unit) || creator,
+    details:read('details'), resources:Object.fromEntries(missionResources.map(([key]) => [key, read(key)])),
+    attachments:[...previous.filter(file => !removed.has(file.id)), ...added]
+  };
+  error.textContent = '';
+  if (uploads.length) {
+    form.dataset.saving = 'true';
+    const submit = form.querySelector('button.primary');
+    submit.disabled = true;
+    try {
+      await missionFileStore('readwrite', store => {
+        uploads.forEach((file, index) => store.put(file, added[index].id));
+      });
+    } catch {
+      error.textContent = 'Die Anhänge konnten nicht im Browser gespeichert werden. Entferne Dateien aus der Auswahl und versuche es erneut.';
+      return;
+    } finally {
+      delete form.dataset.saving;
+      submit.disabled = false;
+    }
+    if (!form.isConnected || !form.closest('dialog')?.open || accountKey() !== creator) {
+      await removeMissionFiles(added);
+      return;
+    }
+  }
+  if (existing) Object.assign(existing, values);
+  else data.entries.push({id:crypto.randomUUID(), ...values});
+  moveMatrixToEntry(date);
+  const persisted = save('Mission gespeichert.', values.unit);
+  if (persisted) await removeMissionFiles(previous.filter(file => removed.has(file.id)));
 }
 
 content.addEventListener('scroll', event => {
   const viewport = event.target;
-  if (!viewport.classList?.contains('timeline-scroll') || viewport.scrollLeft <= 0 ||
+  if (!viewport.classList?.contains('timeline-scroll')) return;
+  if (matrixContext) closeMatrixContext();
+  if (matrixDrag || viewport.scrollLeft <= 0 ||
       viewport.scrollWidth - viewport.scrollLeft - viewport.clientWidth > viewport.clientWidth) return;
-  const days = viewport.querySelector('.matrix-days');
-  const count = 7;
-  days.insertAdjacentHTML('beforeend', Array.from({length: count}, (_, offset) =>
-    matrixDay(view === 'kp', matrixDayDate(matrixDayCount + offset))).join(''));
-  matrixDayCount += count;
+  const scroll = viewport.scrollLeft;
+  matrixDayCount += 7;
+  viewport.querySelector('.matrix-timeline').outerHTML = matrixTimeline(view === 'kp');
+  viewport.scrollLeft = scroll;
 }, true);
 
 let matrixDrag;
 let ignoreMatrixClickUntil = 0;
+
+function selectedMatrixEntry() {
+  return data.entries.find(entry => entry.id === matrixSelection && visibleEntry(entry, view === 'kp'));
+}
+
+function matrixEditControls() {
+  const entry = selectedMatrixEntry();
+  return '<div class="matrix-edit-controls" data-matrix-controls>' +
+    '<button type="button" class="secondary" data-matrix-info' + (entry ? '' : ' disabled') + '>Informationen</button>' +
+    '<button type="button" class="secondary" data-matrix-copy' + (entry ? '' : ' disabled') + '>Kopieren</button>' +
+    '<button type="button" class="secondary" data-matrix-paste' + (matrixClipboard ? '' : ' disabled') + '>Einfügen</button>' +
+    '<p class="matrix-selection">' + matrixSelectionText(entry) + '</p></div>';
+}
+
+function matrixSelectionText(entry) {
+  if (entry) return esc(entry.title) + ' · ' + missionStatusBadge(entry);
+  return matrixTarget ? 'Einfügeposition · ' + esc(matrixTarget.day + ' · ' + clockTime(Math.min(matrixTarget.start, 1435))) : '';
+}
+
+function refreshMatrixSelection() {
+  for (const button of content.querySelectorAll('[data-open-entry]')) {
+    button.setAttribute('aria-pressed', button.dataset.openEntry === matrixSelection);
+  }
+  const controls = content.querySelector('[data-matrix-controls]');
+  if (!controls) return;
+  const entry = selectedMatrixEntry();
+  controls.querySelector('[data-matrix-info]').disabled = !entry;
+  controls.querySelector('[data-matrix-copy]').disabled = !entry;
+  controls.querySelector('[data-matrix-paste]').disabled = !matrixClipboard;
+  controls.querySelector('.matrix-selection').innerHTML = matrixSelectionText(entry);
+}
+
+function selectMatrixEntry(entry) {
+  matrixSelection = entry?.id || '';
+  matrixTarget = undefined;
+  refreshMatrixSelection();
+}
+
+function matrixPoint(track, x) {
+  const rect = track.getBoundingClientRect();
+  const span = matrixDayCount * 1440;
+  const offset = Math.max(0, Math.min(span - 5, Math.round((x - rect.left) / Math.max(1, rect.width) * span / 5) * 5));
+  const absolute = matrixDayStart(matrixDate) + offset;
+  const day = matrixDayParts(absolute);
+  return {...track.dataset, day:day.date, start:absolute - day.day, absolute};
+}
+
+function matrixDayParts(value) {
+  const day = Math.floor(value / 1440) * 1440;
+  return {day, date:new Date(day * 60000).toISOString().slice(0, 10), time:clockTime(value - day)};
+}
+
+function setMatrixTimes(entry, start, end) {
+  const first = matrixDayParts(start);
+  entry.date = first.date;
+  entry.start = first.time;
+  if (entry.kind === 'vorhaben') {
+    const last = matrixDayParts(end);
+    entry.endDate = last.date;
+    entry.end = last.time;
+  } else {
+    entry.end = clockTime(end - first.day);
+  }
+}
+
+function matrixMoveRange(entry, start) {
+  const range = matrixEntryTimes(entry);
+  const duration = range.end - range.start;
+  if (entry.kind !== 'vorhaben') {
+    const day = Math.floor(start / 1440) * 1440;
+    start = Math.min(start, day + 1440 - duration);
+  }
+  return {start, end:start + duration};
+}
+
+function matrixTrackWritable(target) {
+  return target && Object.hasOwn(matrixCategories, target.category) &&
+    (!target.unit || view === 'kp' || target.unit === editUnit());
+}
+
+function arrangeMatrixEntry(entry, target) {
+  if (!target) return;
+  const keepLane = target.category === 'BLAU' && matrixCategory(entry) === target.category &&
+    matrixEntryUnit(entry) === target.unit && !target.lane;
+  entry.category = target.category;
+  if (units.includes(target.unit) && entry.missionUnit !== 'TaskForce') {
+    entry.unit = target.unit;
+    entry.block = 'Züge';
+    if (entry.kind === 'vorhaben') entry.missionUnit = target.unit;
+  }
+  if (!keepLane) entry.laneId = target.lane || (entry.missionUnit === 'TaskForce' ? 'main' : '');
+}
+
+function duplicateMatrixEntry(source, range, target) {
+  const duplicate = {...structuredClone(source), id:crypto.randomUUID(), createdBy:accountKey()};
+  arrangeMatrixEntry(duplicate, target);
+  if (view === 'zug' && duplicate.kind !== 'vorhaben' && duplicate.unit !== editUnit()) {
+    duplicate.unit = editUnit();
+    duplicate.block = 'Züge';
+    duplicate.laneId = '';
+  }
+  setMatrixTimes(duplicate, range.start, range.end);
+  data.entries.push(duplicate);
+  matrixSelection = duplicate.id;
+  matrixTarget = undefined;
+  moveMatrixToEntry(duplicate.date);
+  save('Block vervielfältigt.', duplicate.unit);
+}
+
+function copyMatrixEntry() {
+  const entry = selectedMatrixEntry();
+  if (!entry) return false;
+  const previous = matrixClipboard?.attachments ?? [];
+  matrixClipboard = structuredClone(entry);
+  removeMissionFiles(previous);
+  refreshMatrixSelection();
+  notice.textContent = 'Block kopiert.';
+  return true;
+}
+
+function pasteMatrixEntry() {
+  if (!matrixClipboard) return false;
+  const target = matrixTrackWritable(matrixTarget) ? matrixTarget : undefined;
+  const entry = matrixClipboard;
+  if (entry.missionUnit === 'TaskForce' && target?.unit && target.unit !== matrixEntryUnit(entry)) {
+    notice.textContent = 'Wähle eine Linie des verantwortlichen Zugs.';
+    return true;
+  }
+  const start = target ? matrixDayStart(target.day) + Math.min(target.start, 1435) : matrixEntryTimes(entry).end;
+  duplicateMatrixEntry(entry, matrixMoveRange(entry, start), target);
+  return true;
+}
+
+function addMatrixLane(category) {
+  if (!Object.hasOwn(matrixCategories, category) || (view !== 'zug' && view !== 'kp')) return;
+  const unit = accountKey();
+  if (category === 'BLAU') {
+    if (view !== 'zug') return;
+    const lanes = blueMatrixLanes(unit).slice(1);
+    lanes.push({id:crypto.randomUUID(), title:'Linie ' + (lanes.length + 2)});
+    data.matrixLanes[unit] = lanes;
+  } else {
+    const lanes = categoryMatrixLanes(category, unit);
+    data.matrixCategoryLanes[matrixLaneNameKey(category, unit, 'extra')] =
+      [...lanes, {id:crypto.randomUUID(), title:'Linie ' + (lanes.length + 2)}];
+  }
+  save('Linie in ' + category + ' hinzugefügt.', editUnit());
+}
+
+function openMatrixPlacement(target, kind) {
+  if (!matrixTrackWritable(target)) return;
+  if (target.start !== undefined) target.start = Math.min(target.start, 1435);
+  const block = units.includes(target.unit) || view === 'zug' ? 'Züge' : 'Allgemein';
+  openEntryDialog(null, block, kind || (target.lane === 'taskforce' ? 'vorhaben' : 'zeitblock'),
+    target.day, target.category, target);
+}
+
+function closeMatrixContext(restoreFocus = false) {
+  const menu = content.querySelector('[data-matrix-context]');
+  if (menu) menu.hidden = true;
+  if (restoreFocus) matrixContext?.track.focus({preventScroll:true});
+  matrixContext = undefined;
+}
+
+content.addEventListener('contextmenu', event => {
+  if (section !== 'matrix') return;
+  const label = event.target.closest('.matrix-lane-label');
+  const track = event.target.closest('[data-matrix-track]') || label?.parentElement.querySelector('[data-matrix-track]');
+  if (!track) return;
+  const target = matrixPoint(track, label ? label.getBoundingClientRect().right : event.clientX);
+  if (!matrixTrackWritable(target)) return;
+  event.preventDefault();
+  matrixContext = {track, target};
+  const menu = content.querySelector('[data-matrix-context]');
+  menu.hidden = false;
+  const bounds = menu.getBoundingClientRect();
+  menu.style.left = Math.max(0, Math.min(event.clientX, window.innerWidth - bounds.width - 4)) + 'px';
+  menu.style.top = Math.max(0, Math.min(event.clientY, window.innerHeight - bounds.height - 4)) + 'px';
+  menu.querySelector('[data-context-new-block]').focus({preventScroll:true});
+});
+
+content.addEventListener('dblclick', event => {
+  if (section !== 'matrix' || performance.now() < ignoreMatrixClickUntil) return;
+  const bar = event.target.closest('[data-open-entry]');
+  if (bar) {
+    const entry = data.entries.find(item => item.id === bar.dataset.openEntry && visibleEntry(item, view === 'kp'));
+    if (entry) openEntryDialog(entry, entry.block);
+    return;
+  }
+  const track = event.target.closest('[data-matrix-track]');
+  if (track) openMatrixPlacement(matrixPoint(track, event.clientX));
+});
+
+content.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && matrixContext) {
+    event.preventDefault();
+    closeMatrixContext(true);
+    return;
+  }
+  if (event.key === 'Enter' && event.target.hasAttribute('data-matrix-lane-name')) {
+    event.preventDefault();
+    event.target.blur();
+    return;
+  }
+  if (section !== 'matrix' || !(event.ctrlKey || event.metaKey) || event.altKey ||
+      event.target.closest('input, select, textarea, dialog, [contenteditable]') ||
+      window.getSelection()?.toString()) return;
+  const key = event.key.toLowerCase();
+  if ((key === 'c' && copyMatrixEntry()) || (key === 'v' && pasteMatrixEntry())) event.preventDefault();
+});
 
 function clockTime(value) {
   return String(Math.floor(value / 60)).padStart(2, '0') + ':' + String(value % 60).padStart(2, '0');
 }
 
 content.addEventListener('pointerdown', event => {
+  if (matrixContext && !event.target.closest('[data-matrix-context]')) closeMatrixContext();
   const button = event.target.closest('[data-open-entry].movable');
   if (!button || !event.isPrimary || event.button !== 0) return;
   const entry = data.entries.find(candidate => candidate.id === button.dataset.openEntry);
   if (!entry || !canEditEntry(entry)) return;
-  const timeline = button.closest('.matrix-day');
-  const trackWidth = button.parentElement.getBoundingClientRect().width;
-  if (!trackWidth) return;
-  const start = minutes(entry.start);
+  const track = button.closest('[data-matrix-track]');
+  const origin = matrixPoint(track, event.clientX);
+  const edge = event.target.closest('[data-resize]')?.dataset.resize;
+  const range = matrixEntryTimes(entry);
+  selectMatrixEntry(entry);
   matrixDrag = {
-    id: event.pointerId, button, entry, start, end: minutes(entry.end),
-    minimum: Number(timeline.dataset.start), span: Number(timeline.dataset.span),
-    trackWidth, x: event.clientX, moved: false, nextStart: start
+    id:event.pointerId, button, entry, track, origin, edge, range, next:range, x:event.clientX, y:event.clientY,
+    copy:!edge && (event.ctrlKey || event.metaKey), left:button.style.left, width:button.style.width
   };
   button.setPointerCapture(event.pointerId);
 });
@@ -856,13 +1981,31 @@ content.addEventListener('pointerdown', event => {
 content.addEventListener('pointermove', event => {
   if (!matrixDrag || matrixDrag.id !== event.pointerId) return;
   const drag = matrixDrag;
-  const dx = event.clientX - drag.x;
-  if (Math.abs(dx) < 5 && !drag.moved) return;
+  if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 5 && !drag.moved) return;
   drag.moved = true;
-  const offset = Math.round(dx / drag.trackWidth * drag.span / 5) * 5;
-  const latest = drag.minimum + drag.span - (drag.end - drag.start);
-  drag.nextStart = Math.max(drag.minimum, Math.min(latest, drag.start + offset));
-  drag.button.style.left = (drag.nextStart - drag.minimum) / drag.span * 100 + '%';
+  const hit = document.elementFromPoint(event.clientX, event.clientY);
+  const hovered = hit?.closest('[data-matrix-track]') || hit?.closest('.matrix-ruler-time');
+  const target = matrixPoint(hovered || drag.track, event.clientX);
+  const delta = target.absolute - drag.origin.absolute;
+  const {start, end} = drag.range;
+  const mission = drag.entry.kind === 'vorhaben';
+  const originalDay = Math.floor(start / 1440) * 1440;
+  if (drag.edge === 'start') {
+    const earliest = mission ? matrixDayStart('0001-01-01') : originalDay;
+    drag.next = {start:Math.min(end - 5, Math.max(earliest, start + delta)), end};
+  } else if (drag.edge === 'end') {
+    drag.next = {start, end:Math.max(start + 5, Math.min(mission ? Infinity : originalDay + 1440, end + delta))};
+  } else {
+    drag.next = matrixMoveRange(drag.entry, start + delta);
+    const unit = matrixEntryUnit(drag.entry);
+    drag.target = matrixTrackWritable(target) && (!target.unit || target.unit === unit) ? target : undefined;
+  }
+  const gridStart = matrixDayStart(matrixDate);
+  const span = matrixDayCount * 1440;
+  const left = Math.max(0, Math.min(span, drag.next.start - gridStart));
+  const right = Math.max(left, Math.min(span, drag.next.end - gridStart));
+  drag.button.style.left = left / (span / 100) + '%';
+  drag.button.style.width = (right - left) / (span / 100) + '%';
 });
 
 function finishMatrixDrag(event) {
@@ -871,13 +2014,18 @@ function finishMatrixDrag(event) {
   matrixDrag = null;
   if (!drag.moved) return;
   ignoreMatrixClickUntil = performance.now() + 300;
-  if (event.type === 'pointerup' && drag.nextStart !== drag.start && canEditEntry(drag.entry)) {
-    drag.entry.start = clockTime(drag.nextStart);
-    drag.entry.end = clockTime(drag.nextStart + drag.end - drag.start);
-    save('Zeitblock verschoben.', drag.entry.unit);
-  } else {
-    drag.button.style.left = (drag.start - drag.minimum) / drag.span * 100 + '%';
+  drag.button.style.left = drag.left;
+  drag.button.style.width = drag.width;
+  if (event.type !== 'pointerup' || !canEditEntry(drag.entry)) return;
+  if (!drag.edge && (drag.copy || event.ctrlKey || event.metaKey)) {
+    duplicateMatrixEntry(drag.entry, drag.next, drag.target);
+    return;
   }
+  const placementChanged = drag.target && (drag.target.category !== drag.origin.category || drag.target.lane !== drag.origin.lane);
+  if (!placementChanged && drag.next.start === drag.range.start && drag.next.end === drag.range.end) return;
+  setMatrixTimes(drag.entry, drag.next.start, drag.next.end);
+  if (placementChanged) arrangeMatrixEntry(drag.entry, drag.target);
+  save(drag.edge ? 'Blockdauer angepasst.' : 'Block verschoben.', drag.entry.unit);
 }
 
 content.addEventListener('pointerup', finishMatrixDrag);
@@ -888,24 +2036,25 @@ content.addEventListener('lostpointercapture', finishMatrixDrag);
 
 
 const mapKinds = {room: {label:'Punkt', minimum:1, type:'Point'}, access:{label:'Linie', minimum:2, type:'LineString'}, area:{label:'Fläche', minimum:3, type:'Polygon'}};
-const mapSymbols = {
-  'observation-post': {kind:'room', label:'Beobachtungsposten',
-    mark:'<path d="M18 5 32 28H4Z" fill="white"/>'},
-  'friendly-recon': {kind:'room', label:'Eigene Aufklärungsformation',
-    mark:'<rect x="3" y="8" width="30" height="19" fill="#d1ecff" stroke="#154e9d"/><path d="M3 27 33 8" stroke="#154e9d"/>'},
-  'reference-point': {kind:'room', label:'Fixpunkt',
-    mark:'<rect x="8" y="7" width="20" height="20" fill="white"/><circle cx="18" cy="17" r="3" fill="currentColor"/>'},
-  'obstacle-line': {kind:'access', label:'Hindernislinie',
-    mark:'<path d="m3 20 5-8 5 8 5-8 5 8 5-8 5 8"/>'}
+const {symbols:mapSymbols, fields:mapSymbolFields} = JSON.parse(document.querySelector('#map-symbol-catalog').textContent);
+const freeMapShapes = {
+  room: {label:'Freier Punkt', mark:'<circle cx="18" cy="17" r="5" fill="currentColor"/>'},
+  access: {label:'Freie Linie', mark:'<path d="m5 25 10-15 16 11"/>'},
+  area: {label:'Freie Fläche', mark:'<path d="m4 25 5-15 16-3 7 17-12 4Z" fill="#e8f2ef"/>'}
 };
 const layerColors = {GRID:'#171717', General:'#171717', BLEM:'#871b29', RED:'#b92032', myRED:'#d93645',
   BLUE:'#154e9d', myBlue:'#286fc4'};
 const companyLayers = ['RED', 'BLUE'];
-const mapReference = {title:'Öffentlicher Referenzpunkt Bern',layer:'GRID',kind:'room',feature:{geometry:{type:'Point',coordinates:[7.4391,46.9486]}}};
+const mapReference = {layer:'GRID',kind:'room',feature:{geometry:{type:'Point',coordinates:[7.4391,46.9486]}}};
 let adminMap, mapOverlay, mapDraft, mapHandles, mapCamera;
+const swisstopoStorageKey = '3pdf-swisstopo-layers';
+const swisstopoTileLayers = new Map();
+const swisstopoLayers = loadSwisstopoLayers();
+let swisstopoWmtsCatalogue;
 let geometryEdit;
 let mapBusy = false;
 let mapLoadStatus = '';
+let mapLoadGeneration = 0;
 const visibleLayerPreferences = new Map();
 const drawingLayerPreferences = new Map();
 const serverMode = document.documentElement.hasAttribute('data-server');
@@ -947,16 +2096,76 @@ function validMapSymbol(kind, symbol) {
   return Object.hasOwn(mapSymbols, symbol) && mapSymbols[symbol].kind === kind;
 }
 
-function mapSymbolIcon(symbol, color = '#171717') {
+function mapSymbolIcon(entry, color = '#171717', values = {}) {
+  const glyph = entry.renderer === 'fixed-point' ? [24, 9, 'start', values.number] :
+    entry.renderer === 'formation' ? [18, 6, 'middle', values.echelon] : [];
+  const [x, y, align, text] = glyph;
+  const annotation = text ? '<text x="' + x + '" y="' + y + '" text-anchor="' + align +
+    '" stroke="none" fill="currentColor" font-size="8" font-family="system-ui" font-weight="700">' +
+    esc(text) + '</text>' : '';
+  const dash = values.status === 'planned' ? ' stroke-dasharray="3 2"' : '';
   return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 34" width="36" height="34"' +
-    ' style="color:' + color + '" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"' +
-    ' fill="none" aria-hidden="true">' + mapSymbols[symbol].mark + '</svg>';
+    ' style="color:' + (entry.color || color) + '" stroke="currentColor" stroke-width="2" stroke-linejoin="round"' +
+    ' fill="none" aria-hidden="true"><g' + dash + '>' + (entry.frame || '') +
+    '</g>' + entry.mark + annotation + '</svg>';
 }
 
-function mapSymbolOptions(kind) {
-  return '<option value="">Ohne Signatur</option>' + Object.entries(mapSymbols)
-    .filter(([, symbol]) => symbol.kind === kind)
-    .map(([key, {label}]) => '<option value="' + key + '">' + label + '</option>').join('');
+function renderMapGallery(dialog) {
+  const normalize = text => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+  const terms = normalize(dialog.querySelector('[data-map-search]').value).trim().split(/\s+/);
+  const kind = dialog.querySelector('[data-map-filter]').value;
+  const current = dialog.dataset.editing ? geometryEdit?.symbol : '';
+  const entries = Object.entries(mapSymbols).filter(([id, entry]) => !entry.superseded || id === current);
+  for (const [shape, entry] of Object.entries(freeMapShapes)) entries.push(['', {...entry, kind:shape}]);
+  const results = entries.filter(([, entry]) => {
+    const haystack = normalize([entry.label, mapKinds[entry.kind].label, ...(entry.aliases || [])].join(' '));
+    return (!kind || entry.kind === kind) && terms.every(term => haystack.includes(term));
+  });
+  dialog.querySelector('[data-map-results]').innerHTML = results.map(([id, entry]) =>
+    '<button type="button" class="secondary map-gallery-option" data-map-pick="' + esc(id) +
+      '" data-map-pick-kind="' + esc(entry.kind) + '">' + mapSymbolIcon(entry, undefined,
+        entry.renderer === 'fixed-point' ? {number:'11'} : {}) +
+      '<span><strong>' + esc(entry.label) + '</strong><span class="muted">' +
+      esc(mapKinds[entry.kind].label + (entry.reference ? ' · ' + entry.reference : '')) +
+      '</span></span></button>').join('') || '<p>Keine passenden Signaturen.</p>';
+}
+
+function openMapGallery(editing = false) {
+  if (!adminMap || mapBusy || (editing ? !geometryEdit : geometryEdit || !activeMapLayer())) return;
+  const dialog = content.querySelector('[data-map-gallery]');
+  dialog.dataset.editing = editing ? 'yes' : '';
+  const search = dialog.querySelector('[data-map-search]');
+  const filter = dialog.querySelector('[data-map-filter]');
+  search.value = '';
+  filter.value = editing ? geometryEdit.kind : '';
+  filter.disabled = editing;
+  renderMapGallery(dialog);
+  dialog.showModal();
+  search.focus();
+}
+
+function selectMapSymbol(button) {
+  const dialog = button.closest('dialog');
+  const symbol = button.dataset.mapPick;
+  const kind = button.dataset.mapPickKind;
+  const entry = mapSymbols[symbol];
+  if (!Object.hasOwn(mapKinds, kind) || (symbol && !validMapSymbol(kind, symbol))) return;
+  if (dialog.dataset.editing) {
+    if (!geometryEdit || geometryEdit.kind !== kind) return;
+    if (geometryEdit.symbol !== symbol) {
+      geometryEdit.symbol = symbol;
+      geometryEdit.values = {...entry?.defaults};
+      renderMapDraftFields();
+      refreshDraft(false);
+    }
+    dialog.close();
+  } else {
+    const layer = activeMapLayer();
+    if (!layer) return;
+    dialog.close();
+    beginMapEdit({title:'', kind, layer, symbol, values:{...entry?.defaults}, points:[]});
+    content.querySelector('#geo-map').focus({preventScroll:true});
+  }
 }
 
 function visibleMapObjects() {
@@ -966,6 +2175,7 @@ function visibleMapObjects() {
     const source = mapObjectLayer(object);
     if (['GRID', 'General', 'BLEM'].includes(source) || writable.includes(source)) return true;
     const [layer, unit] = source.split(':');
+    if (layer === 'kadas') return unit === 'General' || unit === editUnit() || (view === 'kp' && units.includes(unit));
     return view === 'kp' && ['myRED', 'myBlue'].includes(layer) && units.includes(unit);
   });
 }
@@ -978,6 +2188,12 @@ function visibleMapEntries() {
   const writable = writableMapLayers();
   const entries = [];
   for (const object of visibleMapObjects()) {
+    const imported = object.feature.properties?.importedLayer;
+    if (imported) {
+      const layer = 'import:' + imported.id;
+      if (layerIsVisible(layer)) entries.push({object, layer, editable:false});
+      continue;
+    }
     const source = mapObjectLayer(object);
     const [layer, unit] = source.split(':');
     if (view === 'kp' && unit) {
@@ -990,19 +2206,213 @@ function visibleMapEntries() {
   return entries;
 }
 
+function importedMapLayers() {
+  const imports = new Map();
+  for (const object of visibleMapObjects()) {
+    const imported = object.feature.properties?.importedLayer;
+    if (imported) imports.set(imported.id, imported.name);
+  }
+  return Array.from(imports, ([id, name]) => {
+    const key = 'import:' + id;
+    return '<label><input type="checkbox" data-map-layer="' + esc(key) + '"' +
+      (layerIsVisible(key) ? ' checked' : '') + '> ' + esc(name) + ' <span class="muted">(RO)</span></label>';
+  }).join('');
+}
+
 function mapRecordList() {
   const rows = visibleMapEntries().map(({object, layer, unit, editable}) => {
     const symbol = object.feature.properties?.symbol;
+    const imported = object.feature.properties?.importedLayer;
+    const title = object.title?.trim();
     const type = validMapSymbol(object.kind, symbol) ? mapSymbols[symbol].label : mapKinds[object.kind]?.label;
-    return '<li><div><strong>' + esc(object.title) + '</strong><br><span class="muted">' +
-      esc(type + ' · ') + mapLayerMark(layer) + (unit ? ' · ' + esc(unit) : '') +
+    return '<li><div>' + (title ? '<strong>' + esc(title) + '</strong><br>' : '') + '<span class="muted">' +
+      esc(type + ' · ') + (imported ? esc(imported.name) : mapLayerMark(layer)) + (unit ? ' · ' + unitMark(unit) : '') +
       '</span></div><div class="map-row-actions">' +
       '<button class="secondary" type="button" data-map-focus="' + esc(object.id) + '">Anzeigen</button>' +
       (editable ? '<button class="secondary" type="button" data-map-modify="' + esc(object.id) +
-      '">Form bearbeiten</button><button class="secondary" type="button" data-map-remove="' + esc(object.id) +
+      '">Bearbeiten</button><button class="secondary" type="button" data-map-remove="' + esc(object.id) +
       '">Entfernen</button>' : '') + '</div></li>';
   }).join('');
   return rows ? '<ul class="map-records">' + rows + '</ul>' : '<p>Keine Einträge auf den sichtbaren Layern.</p>';
+}
+
+function parseSwisstopoUrl(value) {
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error('Gib eine gültige Swisstopo-URL ein.');
+  }
+  if (url.protocol !== 'https:' || url.port || url.username || url.password) {
+    throw new Error('Verwende einen öffentlichen HTTPS-Link von geo.admin.ch.');
+  }
+  const wms = (layer, time, lang, visible = true, opacity = 1) => {
+    if (!/^ch\.[a-z0-9._-]+$/i.test(layer)) throw new Error('Der Link muss eine offizielle Layer-ID enthalten.');
+    if (time && !/^(current|\d{4}(?:-\d{2}(?:-\d{2})?)?)$/.test(time)) throw new Error('Die Zeitangabe im Layer-Link ist ungültig.');
+    const language = /^(de|fr|it|rm|en)$/.test(lang) ? lang : 'de';
+    const endpoint = 'https://wms.geo.admin.ch/' + language + '/';
+    const key = endpoint + '?layers=' + layer + (time ? '&time=' + time : '');
+    return {key, layer, kind:'wms', endpoint, time, visible, opacity};
+  };
+  if (url.hostname === 'map.geo.admin.ch') {
+    const query = new URLSearchParams(url.hash.includes('?') ? url.hash.slice(url.hash.indexOf('?') + 1) : url.search);
+    const selected = query.get('layers') || query.get('bgLayer');
+    const selections = selected?.split(';').filter(Boolean);
+    if (!selections?.length || selected === 'voidLayer') throw new Error('Wähle zuerst einen Layer in map.geo.admin.ch aus.');
+    return selections.map(selection => {
+      const [identifier, visibility, alpha] = selection.split(',');
+      const [layer, modifier] = identifier.split('@');
+      const time = modifier?.startsWith('year=') ? modifier.slice(5) : query.get('timeSlider');
+      const opacity = alpha === undefined || alpha === '' ? 1 : Number(alpha);
+      if (!Number.isFinite(opacity) || opacity < 0 || opacity > 1) throw new Error('Die Transparenz im Layer-Link ist ungültig.');
+      return {...wms(layer, time, query.get('lang'), visibility !== 'f', opacity), viewer:true};
+    });
+  }
+  if (url.hostname === 'wms.geo.admin.ch') {
+    const query = new Map(Array.from(url.searchParams, ([key, field]) => [key.toLowerCase(), field]));
+    const layers = query.get('layers');
+    if (!layers) throw new Error('Der WMS-Link muss den Parameter LAYERS enthalten.');
+    const language = url.pathname.split('/')[1] || query.get('lang');
+    return layers.split(',').map(layer => wms(layer.trim(), query.get('time'), language));
+  }
+  if (url.hostname === 'wmts.geo.admin.ch') {
+    const tile = url.pathname.replace(/%7b|%7d/gi, part => part.toLowerCase() === '%7b' ? '{' : '}');
+    const match = tile.match(/^\/1\.0\.0\/(ch\.[a-z0-9._-]+)\/default\/(current|[\d-]+)\/3857\/(?:\d+|\{z\})\/(?:\d+|\{x\})\/(?:\d+|\{y\})\.(png|jpe?g)$/i);
+    if (!match) throw new Error('Verwende eine WMTS-Kachel-URL in EPSG:3857.');
+    const [, layer, time, format] = match;
+    const key = url.origin + '/1.0.0/' + layer + '/default/' + time + '/3857/{z}/{x}/{y}.' + format.toLowerCase();
+    return [{key, layer, time:time === 'current' ? null : time, kind:'xyz', visible:true, opacity:1}];
+  }
+  throw new Error('Unterstützt werden Links von map.geo.admin.ch, wms.geo.admin.ch und wmts.geo.admin.ch.');
+}
+
+function getSwisstopoWmtsCatalogue() {
+  if (!swisstopoWmtsCatalogue) {
+    swisstopoWmtsCatalogue = fetch('https://wmts.geo.admin.ch/EPSG/3857/1.0.0/WMTSCapabilities.xml', {
+      signal:AbortSignal.timeout(8000),
+    }).then(async response => {
+      if (!response.ok) throw new Error('WMTS ist vorübergehend nicht erreichbar.');
+      const xml = new DOMParser().parseFromString(await response.text(), 'application/xml');
+      const child = (node, name) => Array.from(node.children).find(item => item.localName === name);
+      const entries = new Map();
+      for (const layer of xml.getElementsByTagNameNS('*', 'Layer')) {
+        const id = child(layer, 'Identifier')?.textContent.trim();
+        const format = child(layer, 'Format')?.textContent.trim();
+        const imageFormat = {'image/png':'png', 'image/jpeg':'jpeg'}[format];
+        if (!id || !imageFormat) continue;
+        const time = Array.from(layer.children).find(item => item.localName === 'Dimension' &&
+          child(item, 'Identifier')?.textContent.trim().toLowerCase() === 'time');
+        const dates = time ? Array.from(time.children).filter(item => item.localName === 'Value')
+          .map(item => item.textContent.trim()) : [];
+        entries.set(id, {imageFormat, dates, defaultTime:(time && child(time, 'Default')?.textContent.trim()) || 'current'});
+      }
+      return entries;
+    }).catch(error => {
+      swisstopoWmtsCatalogue = undefined;
+      throw error;
+    });
+  }
+  return swisstopoWmtsCatalogue;
+}
+
+async function resolveSwisstopoLayers(layers) {
+  if (!layers.some(entry => entry.viewer)) return layers;
+  const catalogue = await getSwisstopoWmtsCatalogue().catch(() => new Map());
+  return layers.map(entry => {
+    const tile = entry.viewer && catalogue.get(entry.layer);
+    if (!tile) return entry;
+    const date = !entry.time || entry.time === 'current' ? tile.defaultTime :
+      tile.dates.filter(value => value === entry.time || value.startsWith(entry.time + '-')).sort().at(-1);
+    if (!date || !/^(current|\d{4}(?:-\d{2}(?:-\d{2})?)?)$/.test(date)) return entry;
+    const key = 'https://wmts.geo.admin.ch/1.0.0/' + entry.layer + '/default/' + date +
+      '/3857/{z}/{x}/{y}.' + tile.imageFormat;
+    return {...entry, key, kind:'xyz', time:entry.time || null};
+  });
+}
+
+function loadSwisstopoLayers() {
+  const layers = new Map();
+  try {
+    const saved = JSON.parse(localStorage.getItem(swisstopoStorageKey) || '[]');
+    if (!Array.isArray(saved)) return layers;
+    for (const record of saved) {
+      try {
+        const [entry] = parseSwisstopoUrl(record.key);
+        entry.visible = record.visible !== false;
+        if (Number.isFinite(record.opacity) && record.opacity >= 0 && record.opacity <= 1) entry.opacity = record.opacity;
+        layers.set(entry.key, entry);
+      } catch {
+        // Ignore entries saved with an invalid URL.
+      }
+    }
+  } catch {
+    // The layers can still be used until the page is closed.
+  }
+  return layers;
+}
+
+function swisstopoLayerControls() {
+  return Array.from(swisstopoLayers.values(), entry => {
+    const name = entry.layer + (entry.time ? ' · ' + entry.time : '');
+    return '<span class="map-url-layer"><label><input type="checkbox" data-swisstopo-toggle="' + esc(entry.key) + '"' +
+      (entry.visible ? ' checked' : '') + '> ' + esc(name) + '</label>' +
+      '<button type="button" class="secondary" data-swisstopo-remove="' + esc(entry.key) +
+      '" aria-label="' + esc(name + ' entfernen') + '">×</button></span>';
+  }).join('');
+}
+
+function syncSwisstopoLayers() {
+  if (!adminMap) return;
+  for (const [key, tiles] of swisstopoTileLayers) {
+    if (swisstopoLayers.get(key)?.visible) continue;
+    adminMap.removeLayer(tiles);
+    swisstopoTileLayers.delete(key);
+  }
+  for (const entry of swisstopoLayers.values()) {
+    if (!entry.visible || swisstopoTileLayers.has(entry.key)) continue;
+    const options = {attribution:'© <a href="https://www.geo.admin.ch/">geo.admin.ch</a>',
+      opacity:entry.opacity, zIndex:20, maxZoom:20};
+    const tiles = entry.kind === 'xyz' ? L.tileLayer(entry.key, options) :
+      L.tileLayer.wms(entry.endpoint, {...options, layers:entry.layer, format:'image/png',
+        version:'1.3.0', transparent:true, ...(entry.time ? {time:entry.time} : {})});
+    swisstopoTileLayers.set(entry.key, tiles.addTo(adminMap));
+  }
+}
+
+function updateSwisstopoLayers(message) {
+  try {
+    const saved = Array.from(swisstopoLayers.values(), ({key, opacity, visible}) => ({key, opacity, visible}));
+    localStorage.setItem(swisstopoStorageKey, JSON.stringify(saved));
+    if (message) notice.textContent = message;
+  } catch {
+    notice.textContent = 'Der Browserspeicher ist nicht verfügbar. Änderungen gelten bis zum Neuladen.';
+  }
+  syncSwisstopoLayers();
+}
+
+async function addSwisstopoLayers(form) {
+  const message = form.querySelector('[data-swisstopo-message]');
+  const submit = form.querySelector('[type=submit]');
+  if (submit.disabled) return;
+  submit.disabled = true;
+  const dialog = form.closest('dialog');
+  try {
+    const requested = parseSwisstopoUrl(form.elements.url.value.trim());
+    if (requested.some(entry => entry.viewer)) message.textContent = 'Layer werden nachgeschlagen …';
+    const resolved = await resolveSwisstopoLayers(requested);
+    if (!dialog.open || !form.isConnected) return;
+    const layers = new Map(resolved
+      .filter(entry => !swisstopoLayers.has(entry.key)).map(entry => [entry.key, entry]));
+    if (!layers.size) throw new Error('Der Link enthält keinen neuen Layer.');
+    for (const [key, entry] of layers) swisstopoLayers.set(key, entry);
+    dialog.close();
+    content.querySelector('[data-swisstopo-layers]').innerHTML = swisstopoLayerControls();
+    updateSwisstopoLayers(layers.size === 1 ? 'Swisstopo-Layer hinzugefügt.' : layers.size + ' Swisstopo-Layer hinzugefügt.');
+  } catch (error) {
+    message.textContent = error.message;
+  } finally {
+    submit.disabled = false;
+  }
 }
 
 function mapPage() {
@@ -1012,23 +2422,44 @@ function mapPage() {
     '<select data-map-active-layer>' + writable.map(layer =>
       '<option value="' + esc(layer) + '"' + (layer === active ? ' selected' : '') + '>' +
       esc(mapLayerLabel(layer)) + '</option>').join('') + '</select></label></div>' : '';
-  const form = writable.length ? '<form class="inline form map-controls" data-map-draw>' +
-    '<label>Bezeichnung<input name="title" required maxlength="100"></label>' +
-    '<label>Objekt<select name="kind" data-map-kind>' + Object.entries(mapKinds).map(([kind, value]) =>
-      '<option value="' + kind + '">' + esc(value.label) + '</option>').join('') + '</select></label>' +
-    '<label class="map-symbol-field">Signatur<select name="symbol" data-map-symbol>' +
-    mapSymbolOptions('room') + '</select></label><span class="map-symbol-preview" data-map-symbol-preview></span>' +
-    '<button class="primary">Zeichnen</button></form>' : '';
+  const gallery = writable.length ? '<div class="map-tools"><button type="button" class="primary" data-map-new>+ Signatur</button>' +
+    '<button type="button" class="secondary" data-map-import>KADAS-Layer importieren</button></div>' +
+    '<dialog class="map-gallery" aria-labelledby="map-import-title" data-map-import-dialog>' +
+    '<div class="map-gallery-header"><h3 id="map-import-title">KADAS-Layer importieren</h3>' +
+    '<button type="button" class="secondary" data-map-import-close>Schliessen</button></div>' +
+    '<form class="form" data-map-import-form>' +
+    '<label>KML- oder KMZ-Datei<input type="file" name="file" accept=".kml,.kmz" required></label>' +
+    '<p class="muted">Punkte, Linien und einfache Flächen werden als neuer, schreibgeschützter Layer hinzugefügt.</p>' +
+    '<p class="entry-error" role="status" data-map-import-message></p><button type="submit" class="primary">Importieren</button></form></dialog>' +
+    '<dialog class="map-gallery" aria-labelledby="map-gallery-title" data-map-gallery>' +
+    '<div class="map-gallery-header"><h3 id="map-gallery-title">Signatur auswählen</h3>' +
+    '<button type="button" class="secondary" data-map-gallery-close>Schliessen</button></div>' +
+    '<div class="map-gallery-filters"><label>Suche<input type="search" data-map-search></label>' +
+    '<label>Geometrie<select data-map-filter><option value="">Alle</option>' + Object.entries(mapKinds).map(([kind, value]) =>
+      '<option value="' + kind + '">' + esc(value.label) + '</option>').join('') +
+    '</select></label></div><div class="map-gallery-results" data-map-results></div></dialog>' : '';
   const layers = mapLayers().map(layer => '<label><input type="checkbox" data-map-layer="' + layer + '"' +
     (layerIsVisible(layer) ? ' checked' : '') + '> ' + mapLayerMark(layer) +
     (writable.some(source => source.split(':')[0] === layer) ? ' <span class="muted">(RW)</span>' :
       ' <span class="muted">(RO)</span>') + '</label>').join('');
-  return '<h2>Lagekarte</h2><fieldset class="map-layers"><legend>Sichtbare Layer</legend>' + layers + '</fieldset>' +
-    target + form + '<div class="map-operation" data-map-operation hidden>' +
-    '<p>Layer dieses Objekts · <strong data-map-draft-layer></strong></p><p data-map-instruction></p>' +
-    '<div class="map-row-actions"><button type="button" class="primary" data-map-finish>Speichern</button>' +
+  const swisstopo = '<div class="map-tools"><button type="button" class="secondary" data-swisstopo-open>Swisstopo-Layer per URL</button></div>' +
+    '<dialog class="map-gallery" data-swisstopo-dialog aria-labelledby="swisstopo-title"><div class="map-gallery-header">' +
+    '<h3 id="swisstopo-title">Swisstopo-Layer hinzufügen</h3>' +
+    '<button type="button" class="secondary" data-swisstopo-close>Schliessen</button></div>' +
+    '<form class="form" data-swisstopo-form><label>Layer-URL<input name="url" type="url" required></label>' +
+    '<p class="muted">Kartenlink von map.geo.admin.ch, WMS-Link mit Layer-ID oder WMTS-Kachel-URL in EPSG:3857.</p>' +
+    '<p class="entry-error" role="status" data-swisstopo-message></p>' +
+    '<button type="submit" class="primary">Layer hinzufügen</button></form></dialog>';
+  return '<h2>Lagekarte</h2><fieldset class="map-layers"><legend>Sichtbare Layer</legend>' + layers +
+    '<span data-map-import-layers>' + importedMapLayers() + '</span>' +
+    '<span class="map-url-layers" data-swisstopo-layers>' + swisstopoLayerControls() + '</span></fieldset>' + swisstopo +
+    target + gallery + '<form class="map-operation" data-map-operation hidden>' +
+    '<p><strong data-map-draft-symbol></strong> · <span data-map-draft-layer></span></p>' +
+    '<p data-map-instruction role="status"></p><div class="map-draft-fields" data-map-draft-fields></div>' +
+    '<div class="map-row-actions"><button type="submit" class="primary">Speichern</button>' +
+    '<button type="button" class="secondary" data-map-replace>Signatur ändern</button>' +
     '<button type="button" class="secondary" data-map-undo>Letzten Punkt entfernen</button>' +
-    '<button type="button" class="secondary" data-map-cancel>Abbrechen</button></div></div>' +
+    '<button type="button" class="secondary" data-map-cancel>Abbrechen</button></div></form>' +
     '<div id="geo-map" tabindex="0" aria-label="Karte für Ausbildung und Verwaltung"></div><h3 class="map-list-heading">Karteneinträge</h3>' +
     (mapLoadStatus ? '<p role="status">' + esc(mapLoadStatus) + '</p>' : '') +
     '<div data-map-records>' + mapRecordList() + '</div>';
@@ -1058,17 +2489,51 @@ function obstacleLinePoints(points) {
   return wave;
 }
 
-function leafletGeometry(type, points, style, symbol) {
-  if (type === 'Point' && validMapSymbol('room', symbol)) {
-    const icon = L.divIcon({className:'map-signature-icon', iconSize:[36,34], iconAnchor:[18,17],
-      tooltipAnchor:[0,-12], html:mapSymbolIcon(symbol, style.color)});
+function leafletBoundary(points, style, echelon) {
+  let segment = 0;
+  let distance = 0;
+  const projected = points.map(point => adminMap.project(point));
+  for (let index = 1; index < projected.length; index++) {
+    const length = projected[index - 1].distanceTo(projected[index]);
+    if (length > distance) {
+      distance = length;
+      segment = index;
+    }
+  }
+  if (!segment || !echelon) return L.polyline(points, style);
+  const start = projected[segment - 1];
+  const vector = projected[segment].subtract(start);
+  const middle = start.add(vector.divideBy(2));
+  let angle = Math.atan2(vector.y, vector.x) * 180 / Math.PI;
+  if (angle > 90) angle -= 180;
+  if (angle < -90) angle += 180;
+  const halfGap = Math.min(distance / 3, echelon.length * 4 + 4);
+  const offset = vector.multiplyBy(halfGap / distance);
+  const before = adminMap.unproject(middle.subtract(offset));
+  const after = adminMap.unproject(middle.add(offset));
+  const line = L.polyline([[...points.slice(0, segment), before], [after, ...points.slice(segment)]], style);
+  const icon = L.divIcon({className:'map-boundary-mark', iconSize:[46,18], iconAnchor:[23,9],
+    html:'<svg viewBox="0 0 46 18" width="46" height="18" aria-hidden="true"><text x="23" y="9"' +
+      ' text-anchor="middle" dominant-baseline="central" font-family="system-ui" font-weight="700"' +
+      ' font-size="12" fill="' + style.color + '" transform="rotate(' + angle + ' 23 9)">' +
+      esc(echelon) + '</text></svg>'});
+  return L.featureGroup([line, L.marker(adminMap.unproject(middle), {icon, interactive:false})]);
+}
+
+function leafletGeometry(type, points, style, symbol, values) {
+  const entry = validMapSymbol(type === 'Point' ? 'room' : 'access', symbol) ? mapSymbols[symbol] : null;
+  if (entry?.color) style = {...style, color:entry.color};
+  if (type === 'Point' && entry) {
+    const icon = L.divIcon({className:'map-signature-icon', iconSize:[36,34], iconAnchor:entry.anchor || [18,17],
+      tooltipAnchor:[0,entry.anchor ? -28 : -16], html:mapSymbolIcon(entry, style.color, values)});
     return L.marker(points[0], {icon, interactive:false});
   }
   if (type === 'Point') return L.circleMarker(points[0], {...style, radius:7});
-  if (type === 'LineString' && symbol === 'obstacle-line') {
-    return L.polyline(obstacleLinePoints(points), style);
+  if (type === 'LineString') {
+    if (entry?.renderer === 'boundary') return leafletBoundary(points, style, values?.echelon || entry.defaults.echelon);
+    return L.polyline(entry?.renderer === 'zigzag' ? obstacleLinePoints(points) : points, style);
   }
-  return type === 'LineString' ? L.polyline(points, style) : L.polygon(points, style);
+  return L.polygon(points, style);
 }
 
 function objectPoints(geometry) {
@@ -1077,10 +2542,11 @@ function objectPoints(geometry) {
   return coordinates.map(([lng,lat]) => [lat,lng]);
 }
 
-function labelMapShape(shape, title, permanent = true) {
+function labelMapShape(shape, title) {
+  if (!title?.trim()) return shape;
   const text = document.createElement('span');
   text.textContent = title;
-  return shape.bindTooltip(text, {permanent, direction:'top', offset:[0,-6], className:'map-object-label'});
+  return shape.bindTooltip(text, {permanent:true, direction:'top', offset:[0,-6], className:'map-object-label'});
 }
 
 function refreshMap() {
@@ -1090,12 +2556,14 @@ function refreshMap() {
   if (layerIsVisible('GRID')) entries.unshift({object:mapReference, layer:'GRID'});
   const drawn = new Set();
   for (const {object, layer} of entries) {
-    if (drawn.has(object)) continue;
+    if (drawn.has(object) || (geometryEdit?.id && object.id === geometryEdit.id)) continue;
     drawn.add(object);
     const geometry = object.feature.geometry;
-    const shape = leafletGeometry(geometry.type, objectPoints(geometry), {color:layerColors[layer],weight:3,fillOpacity:.22},
-      object.feature.properties?.symbol);
-    labelMapShape(shape, object.title, object !== mapReference).addTo(mapOverlay.get(layer));
+    const style = {color:layerColors[layer] || layerColors.General, weight:3, fillOpacity:.22};
+    const shape = leafletGeometry(geometry.type, objectPoints(geometry), style,
+      object.feature.properties?.symbol, object.feature.properties?.symbolValues);
+    if (!mapOverlay.has(layer)) mapOverlay.set(layer, L.layerGroup().addTo(adminMap));
+    labelMapShape(shape, object.title).addTo(mapOverlay.get(layer));
   }
 }
 
@@ -1106,9 +2574,10 @@ function mountAdminMap() {
     host.textContent = 'Leaflet konnte nicht geladen werden.';
     return;
   }
-  adminMap = L.map(host,{scrollWheelZoom:false}).setView(mapCamera?.center || [46.949,7.442],mapCamera?.zoom ?? 14);
+  adminMap = L.map(host).setView(mapCamera?.center || [46.949,7.442],mapCamera?.zoom ?? 14);
   L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg',
     {attribution:'© <a href="https://www.swisstopo.admin.ch/">swisstopo</a>',maxZoom:20}).addTo(adminMap);
+  syncSwisstopoLayers();
   mapOverlay=new Map(mapLayers().map(layer => [layer, L.layerGroup().addTo(adminMap)]));
   mapDraft=L.layerGroup().addTo(adminMap);
   mapHandles=L.layerGroup().addTo(adminMap);
@@ -1130,6 +2599,7 @@ function unmountAdminMap() {
   if (!adminMap) return;
   mapCamera={center:adminMap.getCenter(),zoom:adminMap.getZoom()};
   adminMap.remove();
+  swisstopoTileLayers.clear();
   adminMap=mapOverlay=mapDraft=mapHandles=geometryEdit=null;
 }
 
@@ -1141,8 +2611,8 @@ function refreshDraft(handles) {
     const previewType=type==='Polygon' && edit.points.length<3?'LineString':type;
     const shape = leafletGeometry(previewType, edit.points, {
       color:layerColors[edit.layer.split(':')[0]], dashArray:'5 4', fillOpacity:.25
-    }, edit.symbol);
-    if (!edit.id) labelMapShape(shape, edit.title);
+    }, edit.symbol, edit.values);
+    if (edit.title) labelMapShape(shape, edit.title);
     shape.addTo(mapDraft);
   }
   if (!handles) return;
@@ -1158,34 +2628,57 @@ function refreshDraft(handles) {
   });
 }
 
+function renderMapDraftFields() {
+  const {title, kind, symbol, values} = geometryEdit;
+  const entry = mapSymbols[symbol];
+  const panel = content.querySelector('[data-map-operation]');
+  panel.querySelector('[data-map-draft-symbol]').textContent = entry?.label || freeMapShapes[kind].label;
+  const fields = (entry?.fields || []).map(key => {
+    const field = mapSymbolFields[key];
+    const name = 'symbol-' + key;
+    const value = values[key] || '';
+    const required = field.required || entry.requiredFields?.includes(key) ? ' required' : '';
+    const input = field.options ? '<select name="' + name + '"' + required + '><option value="">—</option>' +
+      field.options.map(([id, label]) => '<option value="' + esc(id) + '"' + (value === id ? ' selected' : '') +
+        '>' + esc(label) + '</option>').join('') + '</select>' :
+      '<input name="' + name + '" value="' + esc(value) + '" inputmode="numeric" pattern="' + esc(field.pattern) +
+      '" maxlength="' + field.maxLength + '"' + required + '>';
+    return '<label>' + esc(field.label) + input + '</label>';
+  });
+  panel.querySelector('[data-map-draft-fields]').innerHTML =
+    '<label>Bezeichnung (optional)<input name="title" value="' + esc(title) + '" maxlength="100"></label>' +
+    fields.join('');
+}
+
 function beginMapEdit(record) {
   cancelMapOperation();
   geometryEdit=record;
   const panel=content.querySelector('[data-map-operation]');
   panel.hidden=false;
+  content.querySelector('[data-map-new]').disabled = true;
+  content.querySelector('[data-map-import]').disabled = true;
+  content.querySelector('[data-map-active-layer]').disabled = true;
   panel.querySelector('[data-map-draft-layer]').textContent = mapLayerLabel(record.layer);
   panel.querySelector('[data-map-instruction]').textContent=record.id
-    ? 'Ziehe die Punkte an die richtige Stelle und speichere die Form.'
-    : 'Setze die Punkte auf der Karte. Du kannst sie vor dem Speichern verschieben.';
+    ? 'Verschiebe die markierten Punkte oder bearbeite die Angaben.'
+    : record.kind === 'room' ? 'Setze den Punkt mit einem Klick auf die Karte.'
+      : 'Setze mindestens ' + mapKinds[record.kind].minimum + ' Stützpunkte auf der Karte.';
   panel.querySelector('[data-map-undo]').hidden=Boolean(record.id);
+  renderMapDraftFields();
+  refreshMap();
   refreshDraft(true);
 }
 
 function cancelMapOperation() {
-  if (!adminMap || mapBusy) return;
+  if (!adminMap || !geometryEdit || mapBusy) return;
   geometryEdit=null;
   mapDraft.clearLayers();
   mapHandles.clearLayers();
   content.querySelector('[data-map-operation]').hidden=true;
-}
-
-function drawMapObject(read) {
-  if (!adminMap || mapBusy) return;
-  const title=read('title'), kind=read('kind'), layer=activeMapLayer();
-  if (!layer || !title || title.length>100 || !Object.hasOwn(mapKinds,kind)) return;
-  const symbol = read('symbol');
-  if (symbol && !validMapSymbol(kind, symbol)) return;
-  beginMapEdit({title,kind,layer,symbol,points:[]});
+  content.querySelector('[data-map-new]').disabled = false;
+  content.querySelector('[data-map-import]').disabled = false;
+  content.querySelector('[data-map-active-layer]').disabled = false;
+  refreshMap();
 }
 
 function focusMapObject(id) {
@@ -1197,24 +2690,199 @@ function focusMapObject(id) {
 function startMapModify(id) {
   if (!adminMap || mapBusy) return;
   const object=visibleMapObjects().find(record=>record.id===id);
-  if (!object) return;
+  if (!object || object.feature.properties?.importedLayer) return;
   const layer = mapObjectLayer(object);
   if (!writableMapLayers().includes(layer)) return;
   focusMapObject(id);
-  beginMapEdit({...object,layer,symbol:object.feature.properties?.symbol,points:objectPoints(object.feature.geometry)});
+  const {symbol, symbolValues} = object.feature.properties || {};
+  beginMapEdit({...object,layer,symbol:symbol || '',values:{...mapSymbols[symbol]?.defaults,...symbolValues},
+    points:objectPoints(object.feature.geometry)});
+  content.querySelector('[data-map-draft-fields] input').focus();
 }
 
 async function mapRequest(method, payload) {
   const token=document.cookie.split('; ').find(part=>part.startsWith('csrftoken='))?.slice(10);
   const response=await fetch('/api/map/',{method,headers:method==='GET'?{}:
     {'Content-Type':'application/json','X-CSRFToken':token || ''},body:payload?JSON.stringify(payload):undefined});
-  if (!response.ok) throw new Error('Kartenänderung konnte nicht gespeichert werden (' + response.status + ').');
+  if (!response.ok) {
+    const details = await response.json().catch(() => ({}));
+    throw new Error(details.error || 'Kartenanfrage fehlgeschlagen (' + response.status + ').');
+  }
   return response.json();
+}
+
+const maxKadasFileBytes = 10_000_000;
+
+async function readKmzDocument(file) {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const directory = new DataView(bytes.buffer);
+  const invalid = () => new Error('Das KMZ-Archiv konnte nicht gelesen werden.');
+  let end = bytes.length - 22;
+  const firstEnd = Math.max(0, end - 65535);
+  while (end >= firstEnd && (directory.getUint32(end, true) !== 0x06054b50 ||
+    end + 22 + directory.getUint16(end + 20, true) !== bytes.length)) end--;
+  if (end < firstEnd || directory.getUint16(end + 4, true) || directory.getUint16(end + 6, true)) throw invalid();
+  let offset = directory.getUint32(end + 16, true);
+  const count = directory.getUint16(end + 10, true);
+  const entries = [];
+  const decoder = new TextDecoder();
+  for (let index = 0; index < count; index++) {
+    if (offset + 46 > end || directory.getUint32(offset, true) !== 0x02014b50) throw invalid();
+    const length = directory.getUint16(offset + 28, true);
+    const nameEnd = offset + 46 + length;
+    if (nameEnd > end) throw invalid();
+    const name = decoder.decode(bytes.subarray(offset + 46, nameEnd));
+    if (/\.kml$/i.test(name)) entries.push({
+      name, flags:directory.getUint16(offset + 8, true), method:directory.getUint16(offset + 10, true),
+      packed:directory.getUint32(offset + 20, true), size:directory.getUint32(offset + 24, true),
+      offset:directory.getUint32(offset + 42, true),
+    });
+    offset = nameEnd + directory.getUint16(offset + 30, true) + directory.getUint16(offset + 32, true);
+  }
+  const entry = entries.find(item => item.name.toLowerCase() === 'doc.kml') || (entries.length === 1 ? entries[0] : null);
+  if (!entry) throw new Error('Das KMZ-Archiv braucht doc.kml oder genau eine KML-Datei.');
+  if (entry.flags & 1 || entry.size > maxKadasFileBytes || entry.offset + 30 > end ||
+    directory.getUint32(entry.offset, true) !== 0x04034b50) throw invalid();
+  const start = entry.offset + 30 + directory.getUint16(entry.offset + 26, true) +
+    directory.getUint16(entry.offset + 28, true);
+  if (start + entry.packed > end) throw invalid();
+  const packed = bytes.subarray(start, start + entry.packed);
+  if (entry.method === 0 && packed.length === entry.size) return decoder.decode(packed);
+  if (entry.method !== 8) throw invalid();
+  const stream = new Blob([packed]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  const reader = stream.getReader();
+  const unpacked = new Uint8Array(entry.size);
+  let written = 0;
+  try {
+    while (true) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      if (written + value.length > unpacked.length) throw invalid();
+      unpacked.set(value, written);
+      written += value.length;
+    }
+  } catch {
+    await reader.cancel().catch(() => {});
+    throw invalid();
+  }
+  if (written !== entry.size) throw invalid();
+  return decoder.decode(unpacked);
+}
+
+function parseKadasKml(text, fileName) {
+  if (/<!DOCTYPE/i.test(text)) throw new Error('KML-Dateien mit einer DTD werden nicht unterstützt.');
+  const xml = new DOMParser().parseFromString(text, 'application/xml');
+  if (xml.documentElement.localName !== 'kml' || xml.getElementsByTagNameNS('*', 'parsererror').length) {
+    throw new Error('Die Datei enthält kein gültiges KML.');
+  }
+  const child = (node, name) => Array.from(node?.children || []).find(element => element.localName === name);
+  const cleanName = value => Array.from(value.trim()).slice(0, 100).join('');
+  const name = cleanName(fileName.replace(/\.(kml|kmz)$/i, '')) || 'KADAS-Import';
+  const records = [];
+  const geometryKinds = {Point:'room', LineString:'access', Polygon:'area'};
+  let skipped = ['GroundOverlay', 'ScreenOverlay', 'PhotoOverlay', 'NetworkLink'].reduce(
+    (total, tag) => total + xml.getElementsByTagNameNS('*', tag).length, 0);
+  for (const placemark of xml.getElementsByTagNameNS('*', 'Placemark')) {
+    const title = cleanName(child(placemark, 'name')?.textContent || '');
+    const pending = [placemark];
+    let found = false;
+    while (pending.length) {
+      const entry = pending.pop();
+      const type = entry.localName;
+      if (type === 'Placemark' || type === 'MultiGeometry') {
+        for (let index = entry.children.length - 1; index >= 0; index--) pending.push(entry.children[index]);
+        continue;
+      }
+      const kind = Object.hasOwn(geometryKinds, type) ? geometryKinds[type] : null;
+      if (!kind) continue;
+      found = true;
+      const ring = type === 'Polygon' ? child(child(entry, 'outerBoundaryIs'), 'LinearRing') : entry;
+      const coordinateText = child(ring, 'coordinates')?.textContent.trim();
+      const points = (coordinateText ? coordinateText.split(/\s+/, 1001) : []).map(tuple => {
+        const [lng, lat] = tuple.split(',');
+        return [lng ? Number(lng) : NaN, lat ? Number(lat) : NaN];
+      });
+      const distinct = new Set(points.map(point => point.join(',')));
+      if (points.length > 1000 || (type === 'Point' && points.length !== 1) ||
+        distinct.size < mapKinds[kind].minimum ||
+        points.some(([lng, lat]) => !(Math.abs(lng) <= 180 && Math.abs(lat) <= 90)) ||
+        (type === 'Polygon' && (child(entry, 'innerBoundaryIs') || points.length < 4 ||
+          points[0].join(',') !== points.at(-1).join(',')))) {
+        skipped++;
+        continue;
+      }
+      const coordinates = type === 'Point' ? points[0] : type === 'Polygon' ? [points] : points;
+      records.push({title, kind,
+        feature:{type:'Feature', properties:{}, geometry:{type, coordinates}}});
+      if (records.length > 500) throw new Error('Die Datei enthält mehr als 500 Kartenobjekte.');
+    }
+    if (!found) skipped++;
+  }
+  if (!records.length) throw new Error('Die Datei enthält keine unterstützten Punkte, Linien oder Flächen.');
+  return {name, records, skipped};
+}
+
+function openMapImport() {
+  if (!adminMap || mapBusy || geometryEdit || !writableMapLayers().length) return;
+  const dialog = content.querySelector('[data-map-import-dialog]');
+  const form = dialog.querySelector('form');
+  form.reset();
+  form.querySelector('[data-map-import-message]').textContent = '';
+  dialog.showModal();
+}
+
+async function importMapFile(form) {
+  const file = form.elements.file.files[0];
+  if (mapBusy || !file || !writableMapLayers().length) return;
+  const dialog = form.closest('dialog');
+  const status = form.querySelector('[data-map-import-message]');
+  const submit = form.querySelector('[type=submit]');
+  mapBusy = true;
+  submit.disabled = true;
+  status.textContent = 'Datei wird eingelesen …';
+  try {
+    if (!/\.(kml|kmz)$/i.test(file.name)) throw new Error('Wähle einen KADAS-Export im Format KML oder KMZ.');
+    if (file.size > maxKadasFileBytes) throw new Error('Die Datei ist grösser als 10 MB.');
+    const text = /\.kmz$/i.test(file.name) ? await readKmzDocument(file) : await file.text();
+    if (!dialog.open || !form.isConnected || !writableMapLayers().length) return;
+    const {name, records, skipped} = parseKadasKml(text, file.name);
+    const payload = {importName:name, records};
+    if (new TextEncoder().encode(JSON.stringify(payload)).length > 1_000_000) {
+      throw new Error('Die Kartenobjekte sind für einen einzelnen Import zu gross.');
+    }
+    mapLoadGeneration++;
+    if (serverMode) {
+      data.adminMapObjects = await mapRequest('POST', payload);
+    } else {
+      const importedLayer = {id:crypto.randomUUID(), name};
+      const layer = 'kadas:' + (view === 'kp' ? 'General' : editUnit());
+      for (const record of records) {
+        record.feature.properties.importedLayer = importedLayer;
+        data.adminMapObjects.push({...record, id:crypto.randomUUID(), layer});
+      }
+    }
+    const showImport = dialog.open && dialog.isConnected;
+    dialog.close();
+    mapLoadStatus = '';
+    save(records.length + ' Kartenobjekte importiert.' +
+      (skipped ? ' Übersprungene Objekte: ' + skipped + '.' : ''));
+    if (showImport && adminMap) {
+      const bounds = L.latLngBounds([]);
+      for (const record of records) bounds.extend(L.latLngBounds(objectPoints(record.feature.geometry)));
+      adminMap.fitBounds(bounds, {padding:[35,35], maxZoom:17});
+    }
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    mapBusy = false;
+    submit.disabled = false;
+  }
 }
 
 async function changeMapObject(method, record) {
   if (mapBusy) return;
   mapBusy=true;
+  mapLoadGeneration++;
   const camera=adminMap && {center:adminMap.getCenter(),zoom:adminMap.getZoom()};
   try {
     if (serverMode) {
@@ -1232,7 +2900,7 @@ async function changeMapObject(method, record) {
   }
 }
 
-function saveMapDraft() {
+function saveMapDraft(read) {
   const edit=geometryEdit;
   if (!edit || !writableMapLayers().includes(edit.layer)) return;
   const {type,minimum}=mapKinds[edit.kind];
@@ -1242,20 +2910,36 @@ function saveMapDraft() {
   }
   const vertices=edit.points.map(([lat,lng])=>[lng,lat]);
   const coordinates=type==='Point'?vertices[0]:type==='Polygon'?[[...vertices,vertices[0]]]:vertices;
-  const {id,title,kind,layer,audience,symbol}=edit;
+  const {id,kind,layer,audience,symbol}=edit;
+  const entry = mapSymbols[symbol];
+  const values = Object.fromEntries((entry?.fields || []).map(key => [key, read('symbol-' + key)])
+    .filter(([, value]) => value));
+  const title = read('title');
   const properties = validMapSymbol(kind, symbol) ? {symbol} : {};
+  if (Object.keys(values).length) properties.symbolValues = values;
   changeMapObject(id?'PUT':'POST',{id,title,kind,layer,audience,feature:{type:'Feature',properties,geometry:{type,coordinates}}});
 }
 
 async function openServerMap() {
-  if (!serverMode) return;
+  if (!serverMode || mapBusy) return;
+  const generation = ++mapLoadGeneration;
   try {
-    data.adminMapObjects=await mapRequest('GET');
+    const records = await mapRequest('GET');
+    if (generation !== mapLoadGeneration) return;
+    data.adminMapObjects=records;
     mapLoadStatus='';
   } catch {
+    if (generation !== mapLoadGeneration) return;
     mapLoadStatus='Die gespeicherten Karteneinträge konnten nicht geladen werden.';
   }
-  if (section==='map' && !geometryEdit) render();
+  if (section !== 'map' || geometryEdit) return;
+  if (content.querySelector('[data-map-import-dialog][open], [data-swisstopo-dialog][open]')) {
+    content.querySelector('[data-map-import-layers]').innerHTML = importedMapLayers();
+    content.querySelector('[data-map-records]').innerHTML = mapRecordList();
+    refreshMap();
+  } else {
+    render();
+  }
 }
 
 async function bootstrapMapSession() {
@@ -1279,7 +2963,12 @@ async function bootstrapMapSession() {
 
 function render() {
   unmountAdminMap();
-  viewButtons.forEach(button => button.setAttribute('aria-pressed', button.dataset.view === view && (view !== 'zug' || button.dataset.previewUnit === previewUnit)));
+  matrixContext = undefined;
+  viewButtons.forEach(button => {
+    const unit = button.dataset.previewUnit;
+    if (unit) button.setAttribute('data-unit-color', unit);
+    button.setAttribute('aria-pressed', button.dataset.view === view && (view !== 'zug' || unit === previewUnit));
+  });
   if (view === 'login') {
     content.innerHTML = '<h1>Anmelden</h1><p>Login-Ansicht zur Vorschau.</p>' +
       '<form class="form"><label>Benutzername<input type="text" disabled></label>' +
@@ -1287,28 +2976,25 @@ function render() {
     return;
   }
   if (view === 'admin') {
-    content.innerHTML = '<h1>Administration</h1><nav aria-label="Admin-Menü"><button type="button" data-section="config" aria-pressed="' +
-      (section !== 'requests') + '">Konfiguration</button><button type="button" data-section="requests" aria-pressed="' +
-      (section === 'requests') + '">Feature Requests</button></nav>' + (section === 'requests' ? featureRequests(true) : config());
+    content.innerHTML = '<h1>Administration</h1>' + settingsPage();
     return;
   }
   const kp = view === 'kp';
+  const settings = settingsSections.some(([id]) => id === section);
   const menu = sections.map(([id, label]) =>
-    '<button type="button" data-section="' + id + '" aria-pressed="' + (section === id) + '">' + label + '</button>'
+    '<button type="button" data-section="' + id + '" aria-pressed="' +
+    (section === id || (id === 'config' && settings)) + '">' + label + '</button>'
   ).join('');
   const pages = {
     status: () => status(kp),
     matrix: () => matrix(kp),
     todo,
-    config,
-    vehicles: () => vehicles(kp),
     training: () => training(kp),
-    requests: () => featureRequests(),
     map: mapPage
   };
-  content.innerHTML = '<h1>' + (kp ? 'Kompanieübersicht' : esc(previewUnit)) + '</h1><p>' +
+  content.innerHTML = '<h1>' + (kp ? 'Kompanieübersicht' : unitMark(previewUnit)) + '</h1><p>' +
     (kp ? 'Kp-Kommandant' : 'Zugführer · Eigener Arbeitsbereich') +
-    '</p><nav aria-label="Menü">' + menu + '</nav><div id="detail">' + pages[section]() + '</div>';
+    '</p><nav aria-label="Menü">' + menu + '</nav><div id="detail">' + (settings ? settingsPage() : pages[section]()) + '</div>';
   if (section === 'map') mountAdminMap();
 }
 
@@ -1316,6 +3002,11 @@ viewButtons.forEach(button => button.addEventListener('click', () => {
   view = button.dataset.view;
   personEditing = '';
   networkEditing = '';
+  matrixSelection = '';
+  matrixTarget = undefined;
+  const clipboardFiles = matrixClipboard?.attachments ?? [];
+  matrixClipboard = undefined;
+  if (clipboardFiles.length) removeMissionFiles(clipboardFiles);
   if (button.dataset.previewUnit) previewUnit = button.dataset.previewUnit;
   notice.textContent = '';
   render();
@@ -1325,15 +3016,26 @@ viewButtons.forEach(button => button.addEventListener('click', () => {
 
 content.addEventListener('input', event => {
   const field = event.target;
+  if (field.hasAttribute('data-map-search')) {
+    renderMapGallery(field.closest('dialog'));
+    return;
+  }
+  if (geometryEdit && field.form?.hasAttribute('data-map-operation')) {
+    const name = field.name;
+    if (name === 'title') geometryEdit.title = field.value.trim();
+    if (name.startsWith('symbol-')) geometryEdit.values[name.slice(7)] = field.value.trim();
+    refreshDraft(false);
+    return;
+  }
   if (field.hasAttribute('data-vehicle-level')) {
     updateVehicleLevel(field);
     return;
   }
   if (!field.hasAttribute('data-zoom')) return;
   zoom = Number(field.value);
-  const days = content.querySelector('.matrix-days');
+  const days = content.querySelector('.matrix-timeline');
   const viewport = days.parentElement;
-  const day = days.firstElementChild;
+  const day = days.querySelector('.matrix-ruler-day');
   const oldWidth = day.getBoundingClientRect().width;
   const offset = viewport.scrollLeft / oldWidth;
   days.style.setProperty('--matrix-day-width', (74 * zoom / 100) + 'rem');
@@ -1348,16 +3050,25 @@ content.addEventListener('click', event => {
   }
   const button = event.target.closest('button');
   if (!button) {
+    const track = event.target.closest('[data-matrix-track]');
+    if (track) {
+      matrixSelection = '';
+      matrixTarget = matrixPoint(track, event.clientX);
+      refreshMatrixSelection();
+      track.focus({preventScroll:true});
+      return;
+    }
     const row=event.target.closest('[data-vehicle-row]');
     if (row) openVehicle(row.dataset.vehicleRow);
     return;
   }
   if (button.dataset.section) {
+    const submenu = button.closest('[data-settings-menu]');
     section = button.dataset.section;
     networkEditing = '';
     notice.textContent = '';
     render();
-    content.querySelector('[data-section="' + section + '"]').focus();
+    content.querySelector((submenu ? '[data-settings-menu] ' : '') + '[data-section="' + section + '"]')?.focus();
     if (section==='map') openServerMap();
   } else if (button.dataset.editNetwork) {
     networkEditing = button.dataset.editNetwork;
@@ -1372,8 +3083,31 @@ content.addEventListener('click', event => {
     openVehicle(button.dataset.openVehicle);
   } else if (button.hasAttribute('data-close-vehicle')) {
     button.closest('dialog').close();
-  } else if (button.hasAttribute('data-map-finish')) {
-    saveMapDraft();
+  } else if (button.hasAttribute('data-map-new')) {
+    openMapGallery();
+  } else if (button.hasAttribute('data-map-import')) {
+    openMapImport();
+  } else if (button.hasAttribute('data-swisstopo-open')) {
+    const dialog = content.querySelector('[data-swisstopo-dialog]');
+    dialog.querySelector('form').reset();
+    dialog.querySelector('[data-swisstopo-message]').textContent = '';
+    dialog.showModal();
+  } else if (button.hasAttribute('data-swisstopo-close')) {
+    button.closest('dialog').close();
+  } else if (button.dataset.swisstopoRemove) {
+    if (swisstopoLayers.delete(button.dataset.swisstopoRemove)) {
+      content.querySelector('[data-swisstopo-layers]').innerHTML = swisstopoLayerControls();
+      updateSwisstopoLayers('Swisstopo-Layer entfernt.');
+      content.querySelector('[data-swisstopo-open]').focus();
+    }
+  } else if (button.hasAttribute('data-map-import-close')) {
+    if (!mapBusy) button.closest('dialog').close();
+  } else if (button.hasAttribute('data-map-replace')) {
+    openMapGallery(true);
+  } else if (button.hasAttribute('data-map-gallery-close')) {
+    button.closest('dialog').close();
+  } else if (button.hasAttribute('data-map-pick')) {
+    selectMapSymbol(button);
   } else if (button.hasAttribute('data-map-undo')) {
     if (!geometryEdit || mapBusy) return;
     geometryEdit.points.pop();
@@ -1386,18 +3120,36 @@ content.addEventListener('click', event => {
     startMapModify(button.dataset.mapModify);
   } else if (button.dataset.mapRemove) {
     const record=visibleMapObjects().find(item=>item.id===button.dataset.mapRemove);
-    if (record && writableMapLayers().includes(mapObjectLayer(record)) &&
+    if (record && !record.feature.properties?.importedLayer && writableMapLayers().includes(mapObjectLayer(record)) &&
         globalThis.confirm('Karteneintrag entfernen?')) changeMapObject('DELETE',{id:record.id});
   } else if (button.hasAttribute('data-close-entry')) {
     button.closest('dialog').close();
+  } else if (button.dataset.missionDownload) {
+    downloadMissionFile(button);
+  } else if (button.hasAttribute('data-context-new-block')) {
+    const target = matrixContext?.target;
+    closeMatrixContext();
+    if (target) openMatrixPlacement(target, 'zeitblock');
+  } else if (button.hasAttribute('data-matrix-info')) {
+    const entry = selectedMatrixEntry();
+    if (entry) openEntryDialog(entry, entry.block);
+  } else if (button.hasAttribute('data-matrix-copy')) {
+    copyMatrixEntry();
+  } else if (button.hasAttribute('data-matrix-paste')) {
+    pasteMatrixEntry();
   } else if (button.dataset.openEntry) {
     if (event.detail > 0 && performance.now() < ignoreMatrixClickUntil) return;
     const entry = data.entries.find(candidate => candidate.id === button.dataset.openEntry);
-    if (entry && visibleEntry(entry, view === 'kp')) openEntryDialog(entry, entry.block);
+    if (entry && visibleEntry(entry, view === 'kp')) {
+      selectMatrixEntry(entry);
+      if (event.detail === 0) openEntryDialog(entry, entry.block);
+    }
+  } else if (button.hasAttribute('data-matrix-add-block')) {
+    openMatrixPlacement({...button.dataset, day:visibleMatrixDate()}, 'zeitblock');
   } else if (button.hasAttribute('data-add-project')) {
     openEntryDialog(null, view === 'kp' ? 'Allgemein' : 'Züge', 'vorhaben');
-  } else if (button.dataset.addBlock) {
-    openEntryDialog(null, button.dataset.addBlock, 'zeitblock', button.dataset.entryDate);
+  } else if (button.dataset.addMatrixLine) {
+    addMatrixLane(button.dataset.addMatrixLine);
   } else if (button.dataset.sortPerson) {
     const key = button.dataset.sortPerson;
     personSort = {key, direction: personSort.key === key ? -personSort.direction : 1};
@@ -1416,18 +3168,63 @@ content.addEventListener('click', event => {
     const entry = data.entries.find(candidate => candidate.id === button.dataset.remove);
     if (!entry || !canEditEntry(entry)) return;
     data.entries = data.entries.filter(candidate => candidate.id !== entry.id);
-    save('Zeile gelöscht.', entry.unit);
+    if (save(entry.kind === 'vorhaben' ? 'Mission gelöscht.' : 'Zeile gelöscht.', entry.unit)) {
+      removeMissionFiles(entry.attachments ?? []);
+    }
   }
 });
 
 content.addEventListener('change', event => {
   const field = event.target;
+  if (field.hasAttribute('data-matrix-lane-name')) {
+    renameMatrixLane(field);
+    return;
+  }
+  if (field.hasAttribute('data-mission-start-date')) {
+    const end = field.form.elements.namedItem('endDate');
+    end.min = field.value;
+    if (end.value < field.value) end.value = field.value;
+    return;
+  }
+  if (field.hasAttribute('data-mission-unit')) {
+    const responsible = field.form.elements.namedItem('missionOwner');
+    for (const option of responsible?.options ?? []) {
+      if (!option.dataset.ownerUnit) continue;
+      option.hidden = option.disabled = field.value === 'TaskForce' && !units.includes(option.dataset.ownerUnit);
+      if (option.disabled && option.selected) responsible.value = '';
+    }
+    updateMissionLineField(field.form);
+    return;
+  }
+  if (field.hasAttribute('data-mission-owner')) {
+    updateMissionLineField(field.form);
+    return;
+  }
+  if (field.hasAttribute('data-responsible-line')) {
+    const category = field.selectedOptions[0]?.dataset.lineCategory;
+    if (category) field.form.elements.namedItem('category').value = category;
+    return;
+  }
+  if (field.name === 'category') {
+    const line = field.form?.elements.namedItem('responsibleLine');
+    if (line?.value && line.selectedOptions[0]?.dataset.lineCategory !== field.value) line.value = '';
+    return;
+  }
   if (field.hasAttribute('data-status-unit') && view === 'kp' && units.includes(field.value)) {
+    companyStatusOpen = true;
     statusUnit = field.value;
     networkEditing = '';
     notice.textContent = '';
     render();
     content.querySelector('[data-status-unit]').focus();
+    return;
+  }
+  if (field.dataset.swisstopoToggle) {
+    const entry = swisstopoLayers.get(field.dataset.swisstopoToggle);
+    if (entry) {
+      entry.visible = field.checked;
+      updateSwisstopoLayers();
+    }
     return;
   }
   if (field.hasAttribute('data-map-layer')) {
@@ -1441,40 +3238,76 @@ content.addEventListener('change', event => {
     if (writableMapLayers().includes(field.value)) drawingLayerPreferences.set(accountKey(), field.value);
     return;
   }
-  if (field.hasAttribute('data-map-kind') || field.hasAttribute('data-map-symbol')) {
-    const form = field.form;
-    const kind = form.querySelector('[data-map-kind]').value;
-    const selector = form.querySelector('[data-map-symbol]');
-    if (field !== selector) {
-      selector.innerHTML = mapSymbolOptions(kind);
-      selector.disabled = !Object.values(mapSymbols).some(symbol => symbol.kind === kind);
-    }
-    const symbol = selector.value;
-    form.querySelector('[data-map-symbol-preview]').innerHTML = validMapSymbol(kind, symbol) ? mapSymbolIcon(symbol) : '';
+  if (field.hasAttribute('data-map-filter')) {
+    renderMapGallery(field.closest('dialog'));
     return;
   }
   if (field.hasAttribute('data-matrix-date')) {
     if (field.value) matrixDate = field.value;
+    matrixTarget = undefined;
     matrixDayCount = 7;
     render();
     content.querySelector('[data-matrix-date]')?.focus();
     return;
   }
+  if (field.hasAttribute('data-training-unit') && view === 'kp' && (!field.value || units.includes(field.value))) {
+    trainingUnitFilter = field.value;
+    render();
+    content.querySelector('[data-training-unit]')?.focus();
+    return;
+  }
   if (!field.hasAttribute('data-lesson')) return;
   const person = data.people.find(candidate => candidate.id === field.dataset.student);
-  const lesson = Number(field.dataset.lesson);
-  if (!person || person.unit !== editUnit() || !lessons[lesson] || !lessonStates.includes(field.value)) return;
+  const lesson = field.dataset.lesson;
+  if (!person || person.unit !== editUnit() || !activeLessons().some(item => item.id === lesson) ||
+      !lessonStates.includes(field.value)) return;
   const results = data.lessonResults[person.id] ??= {};
   results[lesson] = field.value;
   save('Lektionsstatus gespeichert.', person.unit, false);
 });
 
+content.addEventListener('toggle', event => {
+  if (event.target.hasAttribute?.('data-company-details')) companyStatusOpen = event.target.open;
+}, true);
+
 content.addEventListener('submit', event => {
   event.preventDefault();
   const form = event.target;
+  if (form.hasAttribute('data-swisstopo-form')) {
+    addSwisstopoLayers(form);
+    return;
+  }
+  if (form.hasAttribute('data-map-import-form')) {
+    importMapFile(form);
+    return;
+  }
   const fields = new FormData(form);
   const read = name => String(fields.get(name) ?? '').trim();
 
+  if (form.hasAttribute('data-training-catalog') && view === 'kp') {
+    saveTrainingCatalog(form, fields, read);
+    return;
+  }
+  if (form.hasAttribute('data-people-config') && view === 'zug') {
+    savePeopleConfig(form, fields, read);
+    return;
+  }
+  if (form.hasAttribute('data-training-visibility') && view === 'zug') {
+    const selected = new Set(fields.getAll('trainingLesson'));
+    const existing = preferences().hiddenTrainingLessons ?? [];
+    const active = activeLessons();
+    const hiddenTrainingLessons = [
+      ...existing.filter(id => !active.some(lesson => lesson.id === id)),
+      ...active.filter(lesson => !selected.has(lesson.id)).map(lesson => lesson.id)
+    ];
+    data.preferences[accountKey()] = {...preferences(), hiddenTrainingLessons};
+    save('Ausbildungsansicht gespeichert.');
+    return;
+  }
+  if (form.hasAttribute('data-mission-form')) {
+    submitMission(form, fields, read);
+    return;
+  }
   if (form.dataset.reportText || form.dataset.reportCounts || form.hasAttribute('data-network')) {
     const unit = selectedStatusUnit();
     if (unit !== editUnit()) return;
@@ -1543,8 +3376,8 @@ content.addEventListener('submit', event => {
     return;
   }
 
-  if (form.hasAttribute('data-map-draw')) {
-    drawMapObject(read);
+  if (form.hasAttribute('data-map-operation')) {
+    saveMapDraft(read);
     return;
   }
   if (form.hasAttribute('data-feature-request')) {
@@ -1587,7 +3420,12 @@ content.addEventListener('submit', event => {
     if (changed) {
       Object.assign(vehicle, updates, {updatedAt: new Date().toISOString()});
     }
-    save(changed ? 'Fahrzeug gespeichert.' : 'Das Fahrzeug ist unverändert.', changed ? vehicle.unit : undefined);
+    save(changed ? 'Fahrzeug gespeichert.' : 'Das Fahrzeug ist unverändert.', changed ? vehicle.unit : undefined, false);
+    const fleet = content.querySelector('[data-status-vehicles]');
+    form.closest('dialog').close();
+    fleet.innerHTML = vehicles(view === 'kp');
+    [...fleet.querySelectorAll('[data-open-vehicle]')].find(button => button.dataset.openVehicle === vehicle.id)?.focus();
+    refreshStatusOverview();
     return;
   }
   if (form.hasAttribute('data-config') && view !== 'login') {
@@ -1601,8 +3439,16 @@ content.addEventListener('submit', event => {
     if (!/^\d{1,3}$/.test(threshold) || Number(threshold) > 100) return;
     const settings = {...preferences(), locations, assignees: lines('assignees'), vehicleWarningThreshold: Number(threshold)};
     if (view !== 'admin') {
+      const owners = lines('missionOwners').map(line => line.split('|').map(part => part.trim()));
+      if (!owners.length || owners.some(([name, unit, ...extra]) => !name || !missionUnits.includes(unit) || extra.length) ||
+          new Set(owners.map(([name]) => name)).size !== owners.length) {
+        notice.textContent = 'Gib die Missionsverantwortlichen mit eindeutigen Namen im Format Name | Einheit ein.';
+        return;
+      }
+      settings.missionOwners = owners.map(([name, unit]) => ({name, unit}));
       const selected = new Set(fields.getAll('statusChapter'));
-      settings.visibleStatusChapters = statusChapterOptions(view === 'kp').map(([key]) => key).filter(key => selected.has(key));
+      settings.statusSections = statusChapterOptions(view === 'kp').map(([key]) => key).filter(key => selected.has(key));
+      delete settings.visibleStatusChapters;
     }
     data.preferences[accountKey()] = settings;
     save('Einstellungen gespeichert.');
@@ -1624,36 +3470,42 @@ content.addEventListener('submit', event => {
   } else if (form.hasAttribute('data-entry')) {
     const block = form.dataset.block;
     const existing = data.entries.find(candidate => candidate.id === form.dataset.entry);
-    const unit = block === 'Züge' ? editUnit() : '';
-    const entry = existing || {block, unit};
-    if (!canEditEntry(entry)) return;
+    const targetUnit = view === 'kp' && units.includes(form.dataset.entryUnit) ? form.dataset.entryUnit : editUnit();
+    const unit = block === 'Züge' ? targetUnit : '';
+    const entry = existing || {block, unit, createdBy:accountKey()};
+    if (entry.kind === 'vorhaben' || !canEditEntry(entry)) return;
     const end = read('end');
     if (!/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(read('start')) ||
         !/^(?:(?:[01][0-9]|2[0-3]):[0-5][0-9]|24:00)$/.test(end) || end <= read('start')) {
       form.querySelector('[data-entry-error]').textContent = 'Das Ende muss nach dem Start liegen. Eingabe im Format HH:MM bis 24:00.';
       return;
     }
-    const project = (existing?.kind || form.dataset.kind) === 'vorhaben';
     const date = read('date');
-    const responsibleUnit = project ? read('responsibleUnit') : '';
-    const allowedUnits = view === 'kp' ? units : [previewUnit];
-    if (!date || !read('title') || (project ? !allowedUnits.includes(responsibleUnit) : !read('owner'))) {
-      form.querySelector('[data-entry-error]').textContent = project
-        ? 'Bitte Titel, Datum und verantwortlichen Zug eingeben.' : 'Bitte Datum, Tätigkeit und Verantwortlichen eingeben.';
+    if (!date || !read('title') || !read('owner')) {
+      form.querySelector('[data-entry-error]').textContent = 'Bitte Datum, Tätigkeit und Verantwortlichen eingeben.';
       return;
     }
-    const values = {title: read('title'), start: read('start'), end: read('end'), details: read('details'), date};
-    if (project) Object.assign(values, {kind: 'vorhaben', responsibleUnit, owner: responsibleUnit});
-    else values.owner = read('owner');
+    const selectedLine = read('responsibleLine');
+    const line = resolveMatrixLine(selectedLine, entry.unit || 'Kp Kdt');
+    if (selectedLine && !line) {
+      form.querySelector('[data-entry-error]').textContent = 'Wähle eine Linie des zuständigen Zugs.';
+      return;
+    }
+    const category = line?.category || read('category') || matrixCategory(entry);
+    if (!Object.hasOwn(matrixCategories, category)) return;
+    const lane = form.dataset.entryLane;
+    const legacyLane = !fields.has('responsibleLine') && category === 'BLAU' && units.includes(entry.unit) &&
+      blueMatrixLanes(entry.unit).some(item => item.id === lane) ? lane : '';
+    const laneId = line?.lane || legacyLane;
+    const missionState = read('entryState') || missionStatus(entry);
+    if (!missionStates.includes(missionState)) return;
+    const owner = view === 'zug' && line ? line.name || line.title : read('owner');
+    const values = {title: read('title'), start: read('start'), end, details: read('details'), date, owner,
+      category, laneId, missionState};
     if (existing) Object.assign(existing, values);
     else data.entries.push({id: crypto.randomUUID(), ...entry, ...values});
-    if (date < matrixDate || date > matrixDayDate(matrixDayCount - 1)) {
-      matrixDate = date;
-      matrixDayCount = 7;
-      const viewport = content.querySelector('.timeline-scroll');
-      if (viewport) viewport.scrollLeft = 0;
-    }
-    save(project ? 'Vorhaben gespeichert.' : 'Zeile gespeichert.', entry.unit);
+    moveMatrixToEntry(date);
+    save('Zeile gespeichert.', entry.unit);
   }
 });
 bootstrapMapSession();

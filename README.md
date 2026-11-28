@@ -20,6 +20,18 @@ Die HTML-Datei kann als lokaler Prototyp geöffnet werden. Dort werden Kartenein
 
 Die öffentliche swisstopo-Karte und die Leaflet-Bibliothek werden im Browser geladen. Die eigenen Kartenobjekte kommen vom 3-PdF-Server. Die Browseransicht im Serverbetrieb verwendet die serverseitig ermittelte Rolle.
 
+## KADAS-Layer importieren
+
+In KADAS die gewünschten Layer als KML oder KMZ exportieren. In der Lagekarte **KADAS-Layer importieren** öffnen und die Datei auswählen. Jeder Import erscheint unter **Sichtbare Layer** als eigener, ein- und ausblendbarer Layer mit Schreibschutz. Wer den Import sehen darf, richtet sich nach der Zug- oder Kp-Rolle des importierenden Kontos.
+
+Der Import übernimmt Namen, Punkte, Linien und Flächen ohne Innenringe. Raster, Bilder, KML-Formateinstellungen und MSS/MilX-Signaturen werden nicht übernommen. Pro Import sind maximal 500 Kartenobjekte zulässig.
+
+Die Bezeichnung von Karteneinträgen ist freiwillig. Beschriftet werden nur Einträge mit einem Namen.
+
+## Swisstopo-Layer per URL hinzufügen
+
+In der Lagekarte **Swisstopo-Layer per URL** öffnen. Unterstützt werden vollständige Links von [map.geo.admin.ch mit Layer-Parameter](https://docs.geo.admin.ch/map-viewer/url-parameters.html#layer-parameters), WMS-Links mit `LAYERS` und WMTS-Kachel-URLs in EPSG:3857. Die hinzugefügten Layer erscheinen unter **Sichtbare Layer** und werden im aktuellen Browser gespeichert.
+
 ## Übergabe für die nächste KI-Session
 
 ### Starten
@@ -31,7 +43,7 @@ Die öffentliche swisstopo-Karte und die Leaflet-Bibliothek werden im Browser ge
 
 - `3PdF-Grundgeruest.html` enthält die gesamte Oberfläche. Die Statusübersicht zeigt alle gewählten Abschnitte auf einer Seite. Dort werden Meldungen und Funknetze pro Zug erfasst. Funknetze und Fahrzeuge haben jeweils einen eigenen Änderungszeitpunkt.
 - In der Mittelübersicht gibt es vier Fahrzeuge pro Zug. Tank, Munition und Material sind Prozentwerte mit einstellbarer roter Warnschwelle. Für die Besatzung werden Personen aus dem jeweiligen Zug ausgewählt.
-- Auf der Lagekarte sind Zeichenlayer und sichtbare Layer getrennt. **RED** und **BLUE** zeigen der Kp die Objekte aus den zugehörigen Zuglayern. Die vier eingebauten Signaturen sind vereinfachte Darstellungen. Beim Verschieben bleibt die gewählte Signatur am Objekt gespeichert.
+- Auf der Lagekarte öffnet **+ Signatur** eine durchsuchbare Galerie mit Fixpunkt, Abschnittsgrenze, eigener Aufklärungsformation und freien Formen. Die Auswahl bestimmt, wie viele Stützpunkte zu setzen sind und welche Angaben erfasst werden. Der gemeinsame Signaturkatalog steht als JSON im HTML und wird auch von der Django-API gelesen. Bestehende Signatur-IDs bleiben gültig. Zeichenlayer und sichtbare Layer sind getrennt. **RED** und **BLUE** zeigen der Kp die Objekte aus den zugehörigen Zuglayern.
 - `kartenserver/urls.py` enthält die Rollenauflösung sowie `/api/session/` und `/api/map/`. Der Kp Kdt kann **General** bearbeiten. Zugkonten einschliesslich **Kdo Z** bearbeiten ihre eigenen Layer. Im Serverbetrieb speichert Django die Kartenobjekte über `kartenserver/models.py` in der Datenbank. Statusübersicht, Mittelübersicht, Synchromatrix und die übrigen Eingaben verwenden weiterhin den Browserspeicher.
 
 ### Geprüft und pendent
