@@ -59,7 +59,14 @@ internal sealed class ServerLauncher : Form
             request.Proxy = null;
             using (var response = request.GetResponse())
             using (var reader = new StreamReader(response.GetResponseStream()))
-                return reader.ReadToEnd().Contains("data-workspace=\"dev\"");
+                if (!reader.ReadToEnd().Contains("data-workspace=\"dev\"")) return false;
+            var login = (HttpWebRequest)WebRequest.Create("http://127.0.0.1:8000/login/");
+            login.Timeout = 2000;
+            login.Proxy = null;
+            login.AllowAutoRedirect = false;
+            using (var response = (HttpWebResponse)login.GetResponse())
+            using (var reader = new StreamReader(response.GetResponseStream()))
+                return response.StatusCode == HttpStatusCode.OK && reader.ReadToEnd().Contains("login-choices");
         }
         catch (WebException) { return false; }
     }
