@@ -1,4 +1,4 @@
-param([ValidatePattern('^[A-Za-z0-9._-]+\.exe$')][string]$OutputName = '3PdF-Server.exe')
+param([ValidatePattern('^[A-Za-z0-9._-]+\.exe$')][string]$OutputName = '3PdF-Start.exe')
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
