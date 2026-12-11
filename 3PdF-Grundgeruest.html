@@ -245,6 +245,7 @@ html[data-server]:not([data-user-switching]) .views{display:none}.session-bar{wi
 @media(max-width:600px){.rapport-table .rapport-owner-col{width:4.8rem}.rapport-table .rapport-action-col{width:6rem}.rapport-table th,.rapport-table td{padding:.5rem .3rem}.rapport-table .secondary{padding:.4rem .3rem;font-size:.85rem}.rapport-overview th:first-child,.rapport-overview td:first-child{width:6rem}.rapport-overview th:nth-child(3){width:3rem}.rapport-overview th:last-child{width:4.2rem}}
 .share-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap}.share-heading p{margin-bottom:.4rem}.share-path{align-items:center;margin:.6rem 0;gap:.5rem}.share-path [aria-current=location]{font-weight:700}.share-tools{display:grid;grid-template-columns:minmax(12rem,1fr) minmax(15rem,2fr);gap:1rem;margin:1rem 0}.share-tools .form{max-width:none;padding:1rem;border:1px solid var(--line);border-radius:.6rem;align-content:start}.share-drop{background:#f7fbfa;border-style:dashed!important}.share-drop[data-dragging]{outline:3px solid var(--accent)}.share-tools button{justify-self:start}.share-search{display:grid;gap:.3rem;max-width:25rem;margin:1rem 0}.share-search input{font:inherit;padding:.5rem;border:1px solid var(--line);border-radius:.4rem}.share-table small{display:block;color:var(--muted)}.share-folder{border:0;background:none;color:var(--accent);font-weight:700;text-align:left;padding:0;overflow-wrap:anywhere}.share-actions{display:flex;gap:.4rem;flex-wrap:wrap}.share-actions a{text-decoration:none;white-space:nowrap}.share-empty{padding:1rem}.share-table td:first-child{min-width:12rem}.share-table td:nth-child(4){white-space:nowrap}[data-share-error]:empty,[data-share-progress]:empty{display:none}[data-share-error]{color:#9a2929}@media(max-width:650px){.share-tools{grid-template-columns:1fr}}
 .rapport-point-actions{display:flex;flex-wrap:wrap;gap:.45rem}.rapport-attachment-names{margin:.4rem 0 0;padding-left:1.2rem;font-size:.85em;overflow-wrap:anywhere;color:var(--muted)}.rapport-files-dialog{width:min(62rem,calc(100% - 2rem))}.rapport-file-upload{margin-top:1rem}.rapport-share-notice{padding:.7rem;border-left:3px solid var(--accent);background:#e8f2ef;color:#153b2f;font-size:.9rem;margin:0}.rapport-files-table{min-width:35rem}.rapport-file-overview{padding:.5rem}.rapport-overview .rapport-files-table{font-size:.9rem}.rapport-files-dialog [role=alert]{color:#9a2929}.rapport-presenting .rapport-attachment-names{color:#d0decc}.rapport-presenting .rapport-files-dialog{background:#1a3328;color:var(--ink)}.rapport-presenting .rapport-files-dialog table th{color:#173528}
+ .company-status-picker{display:flex;flex-wrap:wrap;gap:.5rem;margin:1rem 0;padding:.75rem;border:1px solid #aaa;border-radius:.5rem}.company-status-picker button[aria-pressed=true]{background:#344b36;color:white;font-weight:bold}.status-chapter details>summary{cursor:pointer;padding:.6rem 0;font-weight:600}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
 <link rel="stylesheet" href="assets/workspace-ui.css">
@@ -6410,6 +6411,7 @@ let rapportPointDrafts = {}, rapportAddDrafts = {};
 let rapportTemplateDrafts = null, rapportTemplateSelected = 'kprap', rapportTemplateVersion = 0, rapportTemplatesBusy = false;
 let todoFilters = {unit:'', state:'', priority:'', creator:'', time:''};
 let statusUnit = 'Kdo Z';
+let companyStatusSelection = '';
 let companyStatusOpen = false;
 let networkEditing = '';
 let trainingUnitFilter = '';
@@ -6525,7 +6527,7 @@ globalThis.setInterval?.(() => {
 function personFilterControls(kp) {
   const choice = (key, label, values) => '<label>' + label + '<select data-person-filter="' + key +
     '"><option value="">Alle</option>' + options([...new Set(values)].filter(Boolean), personFilters[key]) + '</select></label>';
-  const people = filteredPeople(kp);
+  const people = filteredPeople(kp).filter(person => !scope || scope.includes(person.unit));
   return '<div class="inline form person-filters">' + (kp ? choice('unit', 'Zug', units) : '') +
     choice('status', 'Status Realität oder U', [...preferences().locations, ...people.flatMap(person => [person.location, person.exerciseLocation])]) +
     choice('assignment', 'Einteilung', people.map(person => person.assignment)) +
@@ -6575,15 +6577,15 @@ function reportGroups(chapter, report) {
   return reportTables[chapter].map(group => ({...group, chapter, labels:report[chapter]?._labels?.[group.title] || {}, rows:[...group.rows, ...(custom[group.title] || [])].filter(row => !(report[chapter]?._hidden?.[group.title] || []).includes(row))}));
 }
 
-function aggregateReport(chapter) {
+function aggregateReport(chapter, scope = baseUnits) {
   const values = {_rows:{}};
   for (const group of reportTables[chapter]) {
-    const extras = [...new Set(baseUnits.flatMap(unit => statusReport(unit)[chapter]?._rows?.[group.title] || []))];
+    const extras = [...new Set(scope.flatMap(unit => statusReport(unit)[chapter]?._rows?.[group.title] || []))];
     values._rows[group.title] = extras;
     for (const row of [...group.rows, ...extras]) for (const column of group.columns) {
       if (column === 'Verfügbar') continue;
       const key = reportCountKey(group, row, column);
-      const known = baseUnits.map(unit => statusReport(unit)[chapter]?.[key]).filter(value => typeof value === 'number');
+      const known = scope.map(unit => statusReport(unit)[chapter]?.[key]).filter(value => typeof value === 'number');
       if (known.length) values[key] = known.reduce((sum, value) => sum + value, 0);
     }
   }
@@ -6597,8 +6599,8 @@ function companyInventory(visible) {
       (visible.includes('vehicles') ? fleetSummary() : '') + '</section>';
 }
 
-function fleetSummary() {
-  const companyVehicles = data.vehicles.filter(vehicle => baseUnits.includes(vehicle.unit));
+function fleetSummary(scope = baseUnits) {
+  const companyVehicles = data.vehicles.filter(vehicle => scope.includes(vehicle.unit));
   const groups = [...new Set(companyVehicles.map(vehicle => vehicle.type || 'Ohne Typ'))];
   const states = ['Verfügbar', 'Defekt', 'Zerstört', 'In Reparatur'];
   return '<h3>Fahrzeugbestand aus der Mittelübersicht</h3><div class="table-scroll"><table><thead><tr><th>Typ</th><th>Bestand</th>' +
@@ -6630,7 +6632,7 @@ function companyStatusSummary() {
     '</tr></thead><tbody>' + rows + '</tbody></table></div>';
 }
 
-function personStatus(kp) {
+function personStatus(kp, scope = null) {
   const columns = (kp ? personColumns : personColumns.slice(1)).filter(([key]) => !(preferences().hiddenPersonColumns || []).includes(key));
   const sortKey = columns.some(([key]) => key === personSort.key) ? personSort.key : 'name';
   const direction = sortKey === personSort.key ? personSort.direction : 1;
@@ -6757,7 +6759,7 @@ function refreshStatusOverview() {
 }
 
 function refreshPersonStatus() {
-  content.querySelector('[data-person-status]').innerHTML = personStatus(view === 'kp');
+  content.querySelector('[data-person-status]').innerHTML = personStatus(view === 'kp', view === 'kp' ? (companyStatusSelection ? [companyStatusSelection] : baseUnits) : null);
 }
 
 function refreshConnections() {
@@ -6914,7 +6916,46 @@ function simpleStatusForm(chapter, report, editable) {
   return editable ? '<form class="form simple-status" data-simple-status="' + chapter + '">' + body + '<button class="primary">Speichern</button></form>' : body;
 }
 
+content.addEventListener('click', event => {
+  const button=event.target.closest('[data-company-status-select]');
+  if (!button || view !== 'kp') return;
+  companyStatusSelection=button.dataset.companyStatusSelect;
+  if(companyStatusSelection) statusUnit=companyStatusSelection;
+  personFilters.unit=''; personEditing=''; networkEditing='';
+  render();
+});
+
+function companyStatusView() {
+  const scope = companyStatusSelection && units.includes(companyStatusSelection) ? [companyStatusSelection] : baseUnits.filter(unit => units.includes(unit));
+  const summary = !companyStatusSelection;
+  const report = summary ? null : statusReport(scope[0]);
+  const table = (headers, rows) => '<div class="table-scroll"><table><thead><tr>' + headers.map(label => '<th scope="col">' + esc(label) + '</th>').join('') + '</tr></thead><tbody>' + rows.map(row => '<tr>' + row.map((cell,i) => '<' + (i===0?'th scope="row"':'td') + '>' + cell + '</' + (i===0?'th':'td') + '>').join('') + '</tr>').join('') + '</tbody></table></div>';
+  const cell = value => esc(value ?? '–');
+  const counts = chapter => reportCounts(chapter, summary ? aggregateReport(chapter,scope) : report, false);
+  const ammoCell = (unit,type) => {
+    const row=statusReport(unit).ammunition?.[type];
+    return row ? cell(row.percent) + ' % / ' + cell(row.maximum) : '–';
+  };
+  const ammoTotal = type => {
+    const rows=scope.map(unit=>statusReport(unit).ammunition?.[type]).filter(row=>row && Number.isFinite(row.maximum) && Number.isFinite(row.percent));
+    const max=rows.reduce((sum,row)=>sum+row.maximum,0);
+    return max ? Math.round(rows.reduce((sum,row)=>sum+row.maximum*row.percent,0)/max) + ' % / ' + max + ' (' + rows.length + '/' + scope.length + ' Z)' : '–';
+  };
+  const food = scope.map(unit=>statusReport(unit).food?.hours).filter(Number.isFinite);
+  const chapters = {
+    stand: () => table(['Zug','Gesamtstatus','Auftrag','Standort'],scope.map(unit=>{const stand=statusReport(unit).stand||{};return [unitMark(unit),cell(stand.total),cell(stand.task),cell(stand.location)];})),
+    people: () => counts('people') + '<details><summary>Personalliste</summary><div data-person-status>' + personStatus(true,scope) + '</div></details>',
+    vehicles: () => fleetSummary(scope) + '<details><summary>Fahrzeugliste</summary><div data-status-vehicles>' + vehicles(true,scope) + '</div></details>',
+    equipment: () => counts('equipment') + '<h3>Verbrauchsmaterial</h3>' + counts('goods'),
+    ammunition: () => table(['Zug',...ammunitionTypes], [...scope.map(unit=>[unitMark(unit),...ammunitionTypes.map(type=>ammoCell(unit,type))]), ...(summary?[['Kp gesamt',...ammunitionTypes.map(ammoTotal)]]:[])]),
+    food: () => table(['Zug','Durchhaltefähigkeit'],[...scope.map(unit=>[unitMark(unit),Number.isFinite(statusReport(unit).food?.hours)?statusReport(unit).food.hours+' h':'–']),...(summary?[['Kp · kürzeste Dauer',food.length?Math.min(...food)+' h ('+food.length+'/'+scope.length+' Z)':'–']]:[])]),
+    connections: () => table(['Zug','Funknetze','Kontaktwege','MBGs'],scope.map(unit=>{const r=statusReport(unit);return [unitMark(unit),(r.networks||[]).map(n=>esc(n.name)+' · '+statusLight(n.quality,lightColors[connectionQualities.indexOf(n.quality)])).join('<br>')||'–',reportText('contacts',unit,r,false),reportText('mbg',unit,r,false)];}))
+  };
+  return '<h2>Kompanielage</h2><nav class="company-status-picker" aria-label="Statusansicht">' + [['','Kp-Zusammenfassung'],...units.map(unit=>[unit,unit])].map(([key,label])=>'<button type="button" data-company-status-select="'+esc(key)+'" aria-pressed="'+String(key===companyStatusSelection)+'">'+esc(label)+'</button>').join('') + '</nav><h2>'+esc(summary?'Kp-Zusammenfassung':companyStatusSelection+' · Einzelzugansicht')+'</h2>'+statusChapters.map(([key,label])=>'<section class="status-chapter"><h2>'+label+'</h2>'+chapters[key]()+'</section>').join('');
+}
+
 function status(kp) {
+  if (kp) return companyStatusView();
   const visible = visibleStatusChapters(kp);
   const displayed = statusChapters.filter(([key]) => visible.includes(key));
   const heading = kp ? '<h2>Kompanielage</h2>' : '<h2>' + (detachmentContext() ? 'Detachementstatus' : 'Zugstatus') + '</h2>';
@@ -7073,8 +7114,8 @@ function openVehicle(id) {
   dialog.showModal();
 }
 
-function vehicles(kp) {
-  const visible = data.vehicles.filter(vehicle => kp ? units.includes(vehicle.unit) : vehicle.unit === previewUnit);
+function vehicles(kp, scope = null) {
+  const visible = data.vehicles.filter(vehicle => scope ? scope.includes(vehicle.unit) : kp ? units.includes(vehicle.unit) : vehicle.unit === previewUnit);
   return (kp || observerMode() ? '' : '<div class="inline form"><button type="button" class="secondary" data-add-vehicle title="Fahrzeug hinzufügen" aria-label="Fahrzeug hinzufügen">＋</button><button type="button" class="secondary" data-add-command-vehicle title="ZFhr-Fahrzeug hinzufügen" aria-label="ZFhr-Fahrzeug hinzufügen">＋ ★</button></div>') +
     '<div class="vehicle-cards">' + visible.map(vehicle => '<button type="button" class="vehicle-card" data-open-vehicle="' + esc(vehicle.id) + '" aria-label="Details zu ' + esc(vehicle.inventory) + '">' +
       (kp ? unitMark(vehicle.unit) : '') + vehicleSvg(vehicle) + '<strong>' + esc(vehicle.inventory) + '</strong><span>' + esc(vehicle.type) + '</span><span class="vehicle-state" data-state="' + esc(vehicle.state) + '">' + esc(vehicle.state || 'Verfügbar') + '</span>' +
