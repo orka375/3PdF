@@ -270,19 +270,7 @@ html[data-server]:not([data-user-switching]) .views{display:none}.session-bar{wi
 .map-pdf-dialog .form label:has([type=checkbox]){display:flex;align-items:center;gap:.35rem}
 .map-print-header{display:none}
 @media(max-width:620px){.formation-grid{grid-template-columns:1fr}.formation-stack{grid-template-columns:repeat(2,minmax(0,1fr))}.map-edit-dialog{top:3rem;max-height:calc(100vh - 3.5rem)}}
-@media print{
-  body.map-pdf-export{background:white;color:black}
-  body.map-pdf-export header,body.map-pdf-export .views,body.map-pdf-export .workspace-bar,
-  body.map-pdf-export .session-bar,body.map-pdf-export #notice,body.map-pdf-export #content>h1,
-  body.map-pdf-export #content>p,body.map-pdf-export #content>nav{display:none!important}
-  body.map-pdf-export main,body.map-pdf-export .panel{width:100%;max-width:none;border:0;box-shadow:none;padding:0;margin:0}
-  body.map-pdf-export #detail>*:not(#geo-map):not([data-map-print-header]){display:none!important}
-  body.map-pdf-export [data-map-print-header]{display:block!important;margin-bottom:4mm}
-  body.map-pdf-export .map-print-header h2{font-size:15pt;margin:0}
-  body.map-pdf-export .map-print-header p{font-size:8pt;margin:.1rem 0}
-  body.map-pdf-export #geo-map{display:block!important;width:100%!important;height:190mm!important;border:1px solid #666;border-radius:0;overflow:hidden}
-  body.map-pdf-export .leaflet-control-container{display:none}
-}
+
 
 .map-print-area-choice{border:1px solid var(--line);border-radius:.45rem;padding:.65rem;min-width:0}
 .map-print-area-choice p{margin:0 0 .45rem}
@@ -4422,7 +4410,7 @@ function mapPrintFrameDocument(frame,crop,page,details) {
     '.sheet{width:'+page.width+'mm;height:'+page.height+'mm;padding:9mm;overflow:hidden;display:flex;flex-direction:column;gap:2mm;break-inside:avoid}' +
     '.heading{height:14mm;flex:none;display:flex;justify-content:space-between;align-items:flex-start;gap:10mm}' +
     '.heading h1{font-size:16pt;margin:0}.heading p{font-size:8pt;margin:1mm 0}' +
-    '.legend{height:'+(details.legend? '10':'0')+'mm;font-size:7pt;overflow:hidden;flex:none}' +
+    '.legend{height:10mm;font-size:7pt;overflow:hidden;flex:none;white-space:pre-line}' +
     '.print-map{width:'+page.mapWidth+'mm;height:'+page.mapHeight+'mm;flex:none;position:relative;overflow:hidden;border:0.2mm solid #666;background:#e9efed}' +
     '.print-crop{position:absolute;left:'+page.left+'px;top:'+page.top+'px;width:'+crop.width+'px;height:'+crop.height+'px;overflow:hidden;transform:scale('+page.scale+');transform-origin:0 0}' +
     '.print-map-source{position:absolute;left:-'+crop.x+'px;top:-'+crop.y+'px;width:'+crop.mapWidth+'px;height:'+crop.mapHeight+'px;overflow:hidden}' +
@@ -4470,8 +4458,10 @@ function mapPrintFrameDocument(frame,crop,page,details) {
   }
   cropContainer.append(sourceContainer);paper.append(cropContainer);sheet.append(paper);
   const legend=doc.createElement('div');legend.className='legend';
-  if(details.legend)legend.textContent='Sichtbare Layer: '+[...mapLayers(),...customMapLayers().map(layer=>layer.id)]
-    .filter(layer=>layerIsVisible(layer)).map(mapLayerLabel).join(' · ');
+  const sources=adminMap.getContainer().querySelector('.leaflet-control-attribution')?.textContent?.trim()||'';
+  const layerList=details.legend?'Sichtbare Layer: '+[...mapLayers(),...customMapLayers().map(layer=>layer.id)]
+    .filter(layer=>layerIsVisible(layer)).map(mapLayerLabel).join(' · '):'';
+  legend.textContent=[layerList,sources].filter(Boolean).join('\n');
   sheet.append(legend);doc.body.append(sheet);
   return doc;
 }
@@ -4498,7 +4488,7 @@ async function printMapToPdf(form) {
     await mapPrintWaitForTiles();
     if(!preview.open||!adminMap)return;
     const crop=mapPrintCrop();
-    const page=mapPrintPageGeometry(details.paper,details.orientation,details.legend,crop);
+    const page=mapPrintPageGeometry(details.paper,details.orientation,true,crop);
     const doc=mapPrintFrameDocument(frame,crop,page,details);
     const images=[...doc.images];
     await Promise.race([
@@ -4611,7 +4601,6 @@ function mapPage() {
     '<button type="button" class="secondary" data-map-duplicate-draft>Duplizieren</button>' +
     '<button type="button" class="secondary" data-map-use-style>Als Standardstil übernehmen</button>' +
     '<button type="button" class="secondary" data-map-cancel>Abbrechen</button></div></form></dialog>' +
-    '<div data-map-print-header class="map-print-header" hidden><h2 data-map-print-title></h2><p data-map-print-meta></p><p data-map-print-legend></p></div>' +
     '<div id="geo-map" tabindex="0" aria-label="Karte für Ausbildung und Verwaltung"></div><h3 class="map-list-heading">Karteneinträge</h3>' +
     (mapLoadStatus ? '<p role="status">' + esc(mapLoadStatus) + '</p>' : '') +
     '<div data-map-records>' + mapRecordList() + '</div>';
