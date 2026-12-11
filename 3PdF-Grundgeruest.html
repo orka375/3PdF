@@ -3799,7 +3799,7 @@ function renderMapGallery(dialog) {
   const terms = normalize(dialog.querySelector('[data-map-search]').value).trim().split(/\s+/);
   const kind = dialog.querySelector('[data-map-filter]').value;
   const category = dialog.querySelector('[data-map-category]')?.value || '';
-  const current = dialog.dataset.editing ? geometryEdit?.symbol : '';
+  const current = dialog.dataset.mode === 'replace' ? geometryEdit?.symbol : '';
   const entries = Object.entries(mapSymbols).filter(([id, entry]) => !entry.superseded || id === current);
   for (const [shape, entry] of Object.entries(freeMapShapes)) entries.push(['', {...entry, kind:shape}]);
   const results = entries.filter(([, entry]) => {
@@ -3819,17 +3819,24 @@ function renderMapGallery(dialog) {
       '<button type="button" class="secondary" data-gallery-page="1"' + (galleryPage+1 >= pages ? ' disabled' : '') + '>Weiter</button></div>';
 }
 
-function openMapGallery(editing = false) {
-  if (!adminMap || mapBusy || (editing ? !geometryEdit : geometryEdit || !activeMapLayer())) return;
+function openMapGallery(mode = 'new') {
+  // Existing map objects always open in the editor. The gallery is only for
+  // inserting a new object or an explicit click on "Signatur ändern".
+  if (!['new','replace'].includes(mode)) return;
+  const replacing = mode === 'replace';
+  if (!adminMap || mapBusy || (replacing ? !geometryEdit : geometryEdit || !activeMapLayer())) return;
   const dialog = content.querySelector('[data-map-gallery]');
-  dialog.dataset.editing = editing ? 'yes' : '';
+  if (!dialog || dialog.open) return;
+  dialog.dataset.mode = mode;
+  dialog.querySelector('#map-gallery-title').textContent =
+    replacing ? 'Signaturtyp ändern' : 'Signatur auswählen';
   const search = dialog.querySelector('[data-map-search]');
   const filter = dialog.querySelector('[data-map-filter]');
   search.value = '';
   galleryPage = 0;
   dialog.querySelector('[data-map-category]').value = '';
-  filter.value = editing ? geometryEdit.kind : '';
-  filter.disabled = editing;
+  filter.value = replacing ? geometryEdit.kind : '';
+  filter.disabled = replacing;
   renderMapGallery(dialog);
   dialog.showModal();
   search.focus();
@@ -3841,7 +3848,7 @@ function selectMapSymbol(button) {
   const symbol = button.dataset.mapPick || {room:'svg:point',access:'svg:line',area:'svg:area'}[kind];
   const entry = mapSymbols[symbol];
   if (!Object.hasOwn(mapKinds, kind) || (symbol && !validMapSymbol(kind, symbol))) return;
-  if (dialog.dataset.editing) {
+  if (dialog.dataset.mode === 'replace') {
     if (!geometryEdit || geometryEdit.kind !== kind) return;
     if (geometryEdit.symbol !== symbol) {
       geometryEdit.symbol = symbol;
@@ -3853,6 +3860,9 @@ function selectMapSymbol(button) {
       refreshDraft(true);
     }
     dialog.close();
+    // Return to the open editor, not to the map/gallery after changing type.
+    content.querySelector('[data-map-edit-dialog]')?.classList.remove('is-minimized');
+    content.querySelector('[data-map-operation] input[name="title"]')?.focus({preventScroll:true});
   } else {
     const layer = activeMapLayer();
     if (!layer) return;
@@ -4589,13 +4599,13 @@ function mapPage() {
     customLayerForm() + target + gallery +
     '<dialog class="map-edit-dialog" data-map-edit-dialog aria-labelledby="map-edit-title">' +
     '<div class="map-gallery-header"><h3 id="map-edit-title" data-map-edit-title>Signatur bearbeiten</h3>' +
-    '<div class="map-row-actions"><button type="button" class="secondary" data-map-editor-minimize>Auf Karte zeichnen</button>' +
+    '<div class="map-row-actions"><button type="button" class="secondary" data-map-replace>Signatur ändern</button>' +
+    '<button type="button" class="secondary" data-map-editor-minimize>Auf Karte zeichnen</button>' +
     '<button type="button" class="secondary" data-map-cancel>Schliessen</button></div></div>' +
     '<form class="map-operation" data-map-operation hidden>' +
     '<p><strong data-map-draft-symbol></strong> · <span data-map-draft-layer></span></p>' +
     '<p data-map-instruction role="status"></p><div class="map-draft-fields" data-map-draft-fields></div>' +
     '<div class="map-row-actions"><button type="submit" class="primary">Speichern</button>' +
-    '<button type="button" class="secondary" data-map-replace>Signatur ändern</button>' +
     '<button type="button" class="secondary" data-map-undo>Letzten Punkt entfernen</button>' +
     '<button type="button" class="secondary" data-tactical-reverse hidden>Richtung umkehren</button>' +
     '<button type="button" class="secondary" data-map-duplicate-draft>Duplizieren</button>' +
@@ -5055,11 +5065,14 @@ function focusMapObject(id) {
 }
 
 function startMapModify(id) {
-  if (!adminMap || mapBusy) return;
+  if (!adminMap || mapBusy || geometryEdit) return;
   const object=visibleMapObjects().find(record=>record.id===id);
   if (!object || object.feature.properties?.importedLayer) return;
   const layer = mapObjectLayer(object);
   if (!writableMapLayers().includes(layer)) return;
+  // A click on a saved symbol must never leave the signature gallery open.
+  const gallery = content.querySelector('[data-map-gallery]');
+  if (gallery?.open) gallery.close();
   focusMapObject(id);
   const properties = object.feature.properties || {};
   const resolved = signatureLibrary.normalise(properties.symbol,properties.symbolValues,object.kind);
@@ -5068,7 +5081,7 @@ function startMapModify(id) {
   const title=phase && !object.title ? (resolved.values?.designation==='PhL'?'':resolved.values?.designation||'') : object.title;
   beginMapEdit({...object,title,layer,symbol,values:{...mapSymbols[symbol]?.defaults,...resolved.values},
     points:editableMapPoints(object)});
-  content.querySelector('[data-map-draft-fields] input').focus();
+  content.querySelector('[data-map-operation] input[name="title"]')?.focus({preventScroll:true});
 }
 
 async function mapRequest(method, payload) {
@@ -5789,7 +5802,7 @@ content.addEventListener('click', async event => {
   } else if (button.hasAttribute('data-map-import-close')) {
     if (!mapBusy) button.closest('dialog').close();
   } else if (button.hasAttribute('data-map-replace')) {
-    openMapGallery(true);
+    openMapGallery('replace');
   } else if (button.hasAttribute('data-map-gallery-close')) {
     button.closest('dialog').close();
   } else if (button.hasAttribute('data-gallery-page')) {
