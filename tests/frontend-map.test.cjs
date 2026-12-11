@@ -250,3 +250,59 @@ test('PDF preview is isolated from the old blank-page print CSS', () => {
   assert.match(html,/Druckansicht wird vorbereitet/);
   assert.match(html,/zwei gegenüberliegende Ecken auf der Karte anklicken/);
 });
+
+
+test('editing an existing tactical symbol opens the editor directly without the signature gallery', () => {
+  const {context,run}=setup();
+  const ui=context.document.querySelector('#content');
+  const gallery={open:true,close(){this.open=false;}};
+  let focused=0;
+  ui.querySelector=key=>key==='[data-map-gallery]'?gallery:
+    key==='[data-map-operation] input[name="title"]'?{focus(){focused++;}}:null;
+  run("view='zug';previewUnit='Ambos';adminMap={};data.adminMapObjects=["+
+    "{id:'existing',kind:'room',title:'Zug Alpha',layer:'myRED:Ambos',"+
+    "feature:{type:'Feature',properties:{symbol:'svg:formation',symbolValues:{C:'●●●'}},"+
+    "geometry:{type:'Point',coordinates:[7.44,46.94]}}}];");
+  run("focusMapObject=()=>{};beginMapEdit=record=>{globalThis.openedMapRecord=record;};"+
+    "openMapGallery=()=>{throw new Error('Signaturauswahl darf beim Bearbeiten nicht öffnen');};");
+  context.startMapModify('existing');
+  assert.equal(gallery.open,false);
+  assert.equal(context.openedMapRecord.id,'existing');
+  assert.equal(context.openedMapRecord.title,'Zug Alpha');
+  assert.equal(context.openedMapRecord.values.C,'●●●');
+  assert.equal(focused,1);
+});
+
+test('signature gallery is explicit and restricted to replacement when editing an object', () => {
+  const {context,run}=setup();
+  const ui=context.document.querySelector('#content');
+  const search={value:'',focus(){}},filter={value:'',disabled:false};
+  const title={textContent:''},category={value:''};
+  const gallery={open:false,dataset:{},
+    querySelector:key=>({
+      '[data-map-search]':search,'[data-map-filter]':filter,
+      '[data-map-category]':category,'#map-gallery-title':title
+    })[key],
+    showModal(){this.open=true;},
+    close(){this.open=false;}
+  };
+  ui.querySelector=key=>key==='[data-map-gallery]'?gallery:null;
+  run("view='zug';previewUnit='Ambos';adminMap={};geometryEdit={kind:'room',symbol:'svg:formation'};renderMapGallery=()=>{};");
+  context.openMapGallery('new');
+  assert.equal(gallery.open,false);
+  context.openMapGallery('replace');
+  assert.equal(gallery.open,true);
+  assert.equal(gallery.dataset.mode,'replace');
+  assert.equal(title.textContent,'Signaturtyp ändern');
+  assert.equal(filter.value,'room');
+  assert.equal(filter.disabled,true);
+  gallery.close();
+  run("geometryEdit=null;");
+  context.openMapGallery('replace');
+  assert.equal(gallery.open,false);
+  context.openMapGallery('new');
+  assert.equal(gallery.open,true);
+  assert.equal(gallery.dataset.mode,'new');
+  assert.equal(title.textContent,'Signatur auswählen');
+  assert.equal(filter.disabled,false);
+});
