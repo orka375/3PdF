@@ -5474,6 +5474,39 @@ content.addEventListener('click', async event => {
     openMapGallery();
   } else if (button.hasAttribute('data-map-import')) {
     openMapImport();
+  } else if (button.hasAttribute('data-map-default-open')) {
+    if(geometryEdit)return;
+    const dialog=content.querySelector('[data-map-default-dialog]');
+    renderDefaultStyleFields(dialog.querySelector('form'));dialog.showModal();
+  } else if (button.hasAttribute('data-map-default-close')) {
+    button.closest('dialog').close();
+  } else if (button.hasAttribute('data-map-pdf-open')) {
+    if(geometryEdit){notice.textContent='Bitte die aktuelle Bearbeitung zuerst speichern oder abbrechen.';return;}
+    content.querySelector('[data-map-pdf-dialog]').showModal();
+  } else if (button.hasAttribute('data-map-pdf-close')) {
+    button.closest('dialog').close();
+  } else if (button.hasAttribute('data-map-use-style')) {
+    const kind=geometryEdit?.kind;
+    if(kind) {
+      try{
+        const style=mapDefaultStyle(kind);
+        for(const key of mapStyleFields[kind])if(geometryEdit.values[key] && mapFieldValueValid(key,geometryEdit.values[key]))style[key]=geometryEdit.values[key];
+        storeMapStyle(kind,style);
+      }catch(error){notice.textContent=error.message;}
+    }
+  } else if (button.hasAttribute('data-map-duplicate-draft')) {
+    if(!geometryEdit || !geometryEdit.points.length)return;
+    if(geometryEdit.id){
+      duplicateMapRecord(visibleMapObjects().find(item=>item.id===geometryEdit.id));
+    }else{
+      const old=geometryEdit;
+      const points=old.points.map(point=>{
+        const pixel=adminMap.project(point),p=adminMap.unproject([pixel.x+24,pixel.y+24]);
+        return [p.lat,p.lng];
+      });
+      beginMapEdit({...old,id:undefined,feature:undefined,
+        title:(old.title||'Signatur')+' (Kopie)',values:{...old.values},points});
+    }
   } else if (button.hasAttribute('data-swisstopo-open')) {
     const dialog = content.querySelector('[data-swisstopo-dialog]');
     dialog.querySelector('form').reset();
@@ -5515,18 +5548,7 @@ content.addEventListener('click', async event => {
   } else if (button.dataset.mapModify) {
     startMapModify(button.dataset.mapModify);
   } else if (button.dataset.mapDuplicate) {
-    const record = visibleMapObjects().find(item=>item.id === button.dataset.mapDuplicate);
-    if (!record || record.feature.properties?.importedLayer || !writableMapLayers().includes(mapObjectLayer(record))) return;
-    startMapModify(record.id);
-    if (geometryEdit) {
-      delete geometryEdit.id;
-      delete geometryEdit.feature;
-      geometryEdit.title = record.title ? record.title + ' (Kopie)' : '';
-      renderMapDraftFields();
-      refreshMap();
-      refreshDraft(true);
-      content.querySelector('[data-map-instruction]').textContent = 'Kopie: Position verschieben oder neu auf der Karte setzen, dann speichern.';
-    }
+    duplicateMapRecord(visibleMapObjects().find(item=>item.id === button.dataset.mapDuplicate));
   } else if (button.dataset.mapRemove) {
     const record=visibleMapObjects().find(item=>item.id===button.dataset.mapRemove);
     if (record && !record.feature.properties?.importedLayer && writableMapLayers().includes(mapObjectLayer(record)) &&
@@ -5710,6 +5732,9 @@ content.addEventListener('change', async event => {
     if (writableMapLayers().includes(field.value)) drawingLayerPreferences.set(accountKey(), field.value);
     return;
   }
+  if(field.hasAttribute('data-map-default-kind')) {
+    renderDefaultStyleFields(field.form);return;
+  }
   if (field.hasAttribute('data-map-filter') || field.hasAttribute('data-map-category')) {
     galleryPage = 0;
     renderMapGallery(field.closest('dialog'));
@@ -5771,6 +5796,12 @@ content.addEventListener('submit', async event => {
   if (form.hasAttribute('data-map-import-form')) {
     importMapFile(form);
     return;
+  }
+  if (form.hasAttribute('data-map-default-form')) {
+    saveMapDefaultForm(form);return;
+  }
+  if (form.hasAttribute('data-map-pdf-form')) {
+    printMapToPdf(form);return;
   }
   const fields = new FormData(form);
   const read = name => String(fields.get(name) ?? '').trim();
