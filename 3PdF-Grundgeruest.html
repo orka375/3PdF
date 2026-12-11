@@ -6524,11 +6524,11 @@ globalThis.setInterval?.(() => {
   for (const marker of content.querySelectorAll('[data-stale-time]')) marker.outerHTML = staleWarning(marker.dataset.staleTime);
 }, 60000);
 
-function personFilterControls(kp) {
+function personFilterControls(kp, scope = null) {
   const choice = (key, label, values) => '<label>' + label + '<select data-person-filter="' + key +
     '"><option value="">Alle</option>' + options([...new Set(values)].filter(Boolean), personFilters[key]) + '</select></label>';
   const people = filteredPeople(kp).filter(person => !scope || scope.includes(person.unit));
-  return '<div class="inline form person-filters">' + (kp ? choice('unit', 'Zug', units) : '') +
+  return '<div class="inline form person-filters">' + (kp ? choice('unit', 'Zug', scope || units) : '') +
     choice('status', 'Status Realität oder U', [...preferences().locations, ...people.flatMap(person => [person.location, person.exerciseLocation])]) +
     choice('assignment', 'Einteilung', people.map(person => person.assignment)) +
     '<label>Person suchen<input data-person-filter="query" value="' + esc(personFilters.query) + '" placeholder="Name, Grad oder Funktion"></label></div>';
@@ -6636,7 +6636,7 @@ function personStatus(kp, scope = null) {
   const columns = (kp ? personColumns : personColumns.slice(1)).filter(([key]) => !(preferences().hiddenPersonColumns || []).includes(key));
   const sortKey = columns.some(([key]) => key === personSort.key) ? personSort.key : 'name';
   const direction = sortKey === personSort.key ? personSort.direction : 1;
-  const people = filteredPeople(kp);
+  const people = filteredPeople(kp).filter(person => !scope || scope.includes(person.unit));
   people.sort((a, b) => direction * personCollator.compare(a[sortKey], b[sortKey]) ||
     personCollator.compare(a.name, b.name));
   const header = columns.map(([key, label]) => {
@@ -6651,7 +6651,7 @@ function personStatus(kp, scope = null) {
       '" aria-label="' + esc(person.name + ' bearbeiten') + '">Bearbeiten</button>' : '') + '</td></tr>'
   ).join('');
   const editing = people.find(person => person.id === personEditing && person.unit === editUnit());
-  return '<h3>Personalliste</h3>' + personColumnPicker(kp) + personFilterControls(kp) + '<p>' + people.length + ' Personen angezeigt</p>' + (editing ? '<section class="block"><h3 class="edit-title">' +
+  return '<h3>Personalliste</h3>' + personColumnPicker(kp) + personFilterControls(kp, scope) + '<p>' + people.length + ' Personen angezeigt</p>' + (editing ? '<section class="block"><h3 class="edit-title">' +
     esc(editing.name) + ' bearbeiten</h3>' + personForm(editing) + '</section>' : '') +
     '<div class="table-scroll" tabindex="0" aria-label="Personentabelle"><table><thead><tr>' +
     header + '<th scope="col">Aktion</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
