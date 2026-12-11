@@ -25,6 +25,20 @@ class WorkspaceTests(TestCase):
     def switch(self, role):
         return self.client.post('/api/dev/users/', json.dumps({'userId': self.users[role].pk}), content_type='application/json')
 
+    def test_workspace_assets_are_served_with_correct_mime_types(self):
+        for asset, mime in (
+            ('workspace-ui.js', 'text/javascript'),
+            ('workspace-ui.css', 'text/css'),
+        ):
+            with self.subTest(asset=asset):
+                response = self.client.get('/assets/' + asset)
+                self.assertEqual(response.status_code, 200)
+                self.assertTrue(response['Content-Type'].startswith(mime))
+                body = b''.join(response.streaming_content)
+                self.assertTrue(body)
+                if asset.endswith('.js'):
+                    self.assertIn(b'function installWorkspaceUI(', body)
+
     def test_entry_requires_login_but_dev_and_guest_are_available_without_password(self):
         self.assertRedirects(self.client.get('/'), '/login/?next=%2F', fetch_redirect_response=False)
         self.assertContains(self.client.get('/dev/'), 'data-server data-workspace="dev" data-user-switching')
