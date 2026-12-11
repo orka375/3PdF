@@ -130,6 +130,12 @@ def main():
     if args.command == 'test':
         execute_from_command_line(['django', 'test', 'kartenserver', '--noinput'])
     else:
+        # Apply pending migrations before accepting HTTP requests.
+        import django
+        from django.core.management import call_command
+        django.setup()
+        print('Datenbankmigrationen werden geprüft ...', flush=True)
+        call_command('migrate', interactive=False)
         print('Anmeldung auf diesem PC: http://127.0.0.1:8000/login/', flush=True)
         for host in sorted(hosts_for_lan(config)):
             print(f'LAN-Zugriff: http://{host}:8000/', flush=True)
