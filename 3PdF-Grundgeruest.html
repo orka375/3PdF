@@ -6949,7 +6949,7 @@ function companyStatusView() {
     equipment: () => counts('equipment') + '<h3>Verbrauchsmaterial</h3>' + counts('goods'),
     ammunition: () => table(['Zug',...ammunitionTypes], [...scope.map(unit=>[unitMark(unit),...ammunitionTypes.map(type=>ammoCell(unit,type))]), ...(summary?[['Kp gesamt',...ammunitionTypes.map(ammoTotal)]]:[])]),
     food: () => table(['Zug','Durchhaltefähigkeit'],[...scope.map(unit=>[unitMark(unit),Number.isFinite(statusReport(unit).food?.hours)?statusReport(unit).food.hours+' h':'–']),...(summary?[['Kp · kürzeste Dauer',food.length?Math.min(...food)+' h ('+food.length+'/'+scope.length+' Z)':'–']]:[])]),
-    connections: () => table(['Zug','Funknetze','Kontaktwege','MBGs'],scope.map(unit=>{const r=statusReport(unit);return [unitMark(unit),(r.networks||[]).map(n=>esc(n.name)+' · '+statusLight(n.quality,lightColors[connectionQualities.indexOf(n.quality)])).join('<br>')||'–',reportText('contacts',unit,r,false),reportText('mbg',unit,r,false)];}))
+    connections: () => table(['Zug','Funknetze','MBGs'],scope.map(unit=>{const r=statusReport(unit);return [unitMark(unit),(r.networks||[]).map(n=>esc(n.name)+' · '+statusLight(n.quality,lightColors[connectionQualities.indexOf(n.quality)])).join('<br>')||'–',reportText('mbg',unit,r,false)];}))
   };
   return '<h2>Kompanielage</h2><nav class="company-status-picker" aria-label="Statusansicht">' + [['','Kp-Zusammenfassung'],...units.map(unit=>[unit,unit])].map(([key,label])=>'<button type="button" data-company-status-select="'+esc(key)+'" aria-pressed="'+String(key===companyStatusSelection)+'">'+esc(label)+'</button>').join('') + '</nav><h2>'+esc(summary?'Kp-Zusammenfassung':companyStatusSelection+' · Einzelzugansicht')+'</h2>'+statusChapters.map(([key,label])=>'<section class="status-chapter"><h2>'+label+'</h2>'+chapters[key]()+'</section>').join('');
 }
@@ -6977,8 +6977,7 @@ function status(kp) {
     vehicles: () => '<div data-status-vehicles>' + vehicles(kp) + '</div>',
     goods: () => reportCounts('goods', report, editable) + sustainmentForm(unit, report, editable),
     connections: () => '<div data-status-networks>' + reportConnections(report, editable) +
-      '</div><section class="status-group"><h3>Kontaktwege</h3>' +
-      reportText('contacts', unit, report, editable) + '</section><section class="status-group mbg-chapter"><h3>MBGs</h3>' + reportText('mbg', unit, report, editable) + '</section>',
+      '</div><section class="status-group mbg-chapter"><h3>MBGs</h3>' + reportText('mbg', unit, report, editable) + '</section>',
     notes: () => reportText('notes', unit, report, editable)
   };
   const detail = picker + displayed.map(([key, label]) =>
