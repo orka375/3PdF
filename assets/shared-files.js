@@ -24,14 +24,14 @@ function shareRows() {
   const sort = (a,b) => a.name.localeCompare(b.name, 'de', {numeric:true, sensitivity:'base'});
   const folders = shareSnapshot.folders.filter(matches).slice().sort(sort);
   const files = shareSnapshot.files.filter(matches).slice().sort(sort);
-  const remove = (row, kind) => shareSnapshot.canDelete ? '<button type="button" class="secondary" data-share-delete="' + kind +
-    '" data-share-id="' + esc(row.id) + '" aria-label="' + esc(row.name) + ' löschen">Löschen</button>' : '';
+  const remove = (row, kind) => (shareSnapshot.canDelete || (kind === 'file' && row.canDelete)) ? '<button type="button" class="secondary" data-share-delete="' + kind +
+    '" data-share-id="' + esc(row.id) + '" aria-label="' + esc(row.name) + ' löschen" title="Löschen">🗑</button>' : '';
   const details = row => '<td>' + esc(row.createdBy) + '</td><td>' + esc(new Date(row.createdAt).toLocaleString('de-CH')) + '</td>';
   const rows = folders.map(row => '<tr><td><button type="button" class="share-folder" data-share-open="' + esc(row.id) + '">' +
     '<span aria-hidden="true">📁</span> ' + esc(row.name) + '</button><small>Ordner</small></td><td>–</td>' + details(row) + '<td>' + uiIcon('＋','Dateien in '+row.name+' hochladen','data-share-row-upload="'+esc(row.id)+'"') + remove(row,'folder') + '</td></tr>').join('') +
     files.map(row => '<tr><td><strong>' + esc(row.name) + '</strong><small>Datei</small></td><td>' + shareSize(row.size) + '</td>' + details(row) +
-      '<td><div class="share-actions">' + (serverMode ? '<a class="secondary" href="/api/files/' + encodeURIComponent(row.id) + '/download/" download>Herunterladen</a>' :
-      '<button type="button" class="secondary" data-share-download="' + esc(row.id) + '">Herunterladen</button>') + remove(row,'file') + '</div></td></tr>').join('');
+      '<td><div class="share-actions">' + (serverMode ? '<a class="secondary" href="/api/files/' + encodeURIComponent(row.id) + '/download/" download title="Herunterladen" aria-label="Datei herunterladen">⇩</a>' :
+      '<button type="button" class="secondary" data-share-download="' + esc(row.id) + '" title="Herunterladen" aria-label="Datei herunterladen">⇩</button>') + remove(row,'file') + '</div></td></tr>').join('');
   return '<div class="table-scroll" tabindex="0" aria-label="Gemeinsame Dateien und Ordner"><table class="share-table"><thead><tr>' +
     '<th scope="col">Name</th><th scope="col">Grösse</th><th scope="col">Erstellt von</th><th scope="col">Datum</th><th scope="col">Aktionen</th>' +
     '</tr></thead><tbody>' + rows + '</tbody></table></div>' + (!rows ? '<p class="muted share-empty">' +
@@ -142,9 +142,9 @@ async function uploadSharedFiles(files, form) {
 }
 
 async function deleteSharedEntry(kind, id) {
-  if (shareBusy || !shareSnapshot?.canDelete) return;
+  if (shareBusy || !shareSnapshot) return;
   const row = (kind === 'file' ? shareSnapshot.files : shareSnapshot.folders).find(row => row.id === id);
-  if (!row || !window.confirm('«' + row.name + '» für alle Benutzer endgültig löschen?')) return;
+  if (!row || !(shareSnapshot.canDelete || (kind === 'file' && row.canDelete)) || !window.confirm('«' + row.name + '» für alle Benutzer endgültig löschen?')) return;
   shareSetBusy(true, 'Wird gelöscht …'); shareShowError('');
   try {
     if (serverMode) await sharedRequest('/api/files/', 'POST', {action:'delete_' + kind, id});
