@@ -138,3 +138,63 @@ test('a saved drawing reloads once and is rendered after the asynchronous reques
   assert.equal(run('swisstopoLayers.get(drawingUrl).layer'), 'Zeichnung');
   assert.equal(run('swisstopoLoading.size'), 0);
 });
+
+
+test('formation editor follows regulation 52.003 chapter 2.1.1: selectable hierarchy, no free symbol override', () => {
+  const {context,run}=setup();
+  assert.equal(run("mapSymbolFields.C.options.find(option=>option[1]==='Zug')[0]"), '●●●');
+  assert.equal(context.mapFieldValueValid('C','●●●'), true);
+  assert.equal(context.mapFieldValueValid('C','drei Punkte'), false);
+  assert.equal(context.mapFieldValueValid('H','+'), true);
+  assert.equal(context.mapFieldValueValid('H','beliebig'), false);
+  for (const key of ['Atext','Btext','Ctext']) {
+    assert.equal(run("mapSymbols['svg:formation'].fields.includes("+JSON.stringify(key)+")"), false);
+  }
+});
+
+test('free point, line and area symbols have persistable style fields and validated colours', () => {
+  const {context,run}=setup();
+  assert.equal(context.mapFieldValueValid('lineColor','#2357ab'), true);
+  assert.equal(context.mapFieldValueValid('lineColor','red'), false);
+  assert.equal(context.mapFieldValueValid('lineWidth','11'), false);
+  assert.equal(context.mapFieldValueValid('areaOpacity','0.2'), true);
+  assert.equal(context.mapFieldValueValid('areaOpacity','0.37'), false);
+  assert.equal(run("mapValuesWithDefaultStyle('room',mapSymbols['svg:point']).fillColor"), '#93c5fd');
+  assert.equal(run("mapSymbols['svg:area'].fields.includes('fillColor')"), true);
+  assert.match(html,/data-map-edit-dialog/);
+  assert.match(html,/data-map-pdf-form/);
+  assert.match(html,/data-map-default-form/);
+});
+
+test('editable free point markers are interactive at Leaflet construction', () => {
+  const {context,run}=setup();
+  context.L={circleMarker:(point,options)=>({point,options})};
+  const output=run("leafletGeometry('Point',[[46.9,7.4]],{},'svg:point',{lineColor:'#123456',fillColor:'#abcdef',size:'100',areaOpacity:'0.4'},null,null,null,true)");
+  assert.equal(output.options.interactive, true);
+  assert.equal(output.options.fillColor, '#abcdef');
+  assert.equal(output.options.radius, 10);
+  const readonly=run("leafletGeometry('Point',[[46.9,7.4]],{},'svg:point',{size:'72'},null,null,null,false)");
+  assert.equal(readonly.options.interactive, false);
+});
+
+test('duplication produces an independent, visibly shifted editable map draft', () => {
+  const {context,run}=setup();
+  let draft;
+  context.beginMapEdit=record=>{draft=record;};
+  const ui=context.document.querySelector('#content');
+  const originalQuery=ui.querySelector;
+  ui.querySelector=key=>key==='[data-map-instruction]'?{set textContent(value){}}:originalQuery(key);
+  context.mapTestMap={
+    project:point=>({x:point[1]*1000,y:point[0]*1000}),
+    unproject:point=>({lat:point[1]/1000,lng:point[0]/1000})
+  };
+  run("view='zug';previewUnit='Ambos';adminMap=mapTestMap;");
+  context.duplicateMapRecord({id:'original',title:'Phasenlinie ALPHA',kind:'access',layer:'myRED:Ambos',
+    feature:{properties:{symbol:'svg:line',symbolValues:{lineColor:'#171717'}},
+      geometry:{type:'LineString',coordinates:[[7.4,46.9],[7.41,46.91]]}}});
+  assert.ok(draft);
+  assert.equal(draft.id,undefined);
+  assert.equal(draft.title,'Phasenlinie ALPHA (Kopie)');
+  assert.equal(draft.points.length,2);
+  assert.ok(draft.points[0][0]>46.9);
+});
