@@ -25,6 +25,16 @@ class WorkspaceTests(TestCase):
     def switch(self, role):
         return self.client.post('/api/dev/users/', json.dumps({'userId': self.users[role].pk}), content_type='application/json')
 
+    def test_workspace_controls_are_bundled_in_all_workspaces(self):
+        self.client.force_login(self.users['Ambos'])
+        for url in ('/', '/dev/', '/gast/'):
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertContains(response, 'function installWorkspaceUI(')
+                self.assertContains(response, '.chapter-heading')
+                self.assertNotContains(response, 'src="/assets/workspace-ui.js"')
+                self.assertNotContains(response, 'href="/assets/workspace-ui.css"')
+
     def test_workspace_assets_are_served_with_correct_mime_types(self):
         for asset, mime in (
             ('workspace-ui.js', 'text/javascript'),
