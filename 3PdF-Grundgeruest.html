@@ -4220,7 +4220,10 @@ function mapHasCustomStyle(kind) {
 }
 function mapValuesWithDefaultStyle(kind,entry) {
   const style=mapDefaultStyle(kind),result={...entry?.defaults};
-  for(const key of mapStyleFields[kind]||[])if(entry?.fields.includes(key))result[key]=style[key];
+  const freeGeometry=entry?.category==='geometry';
+  if(freeGeometry || mapHasCustomStyle(kind)) {
+    for(const key of mapStyleFields[kind]||[])if(entry?.fields.includes(key))result[key]=style[key];
+  }
   return result;
 }
 function mapFieldValueValid(key,value) {
