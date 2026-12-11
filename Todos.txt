@@ -1,12 +1,114 @@
 V2
 
+Browser-Anmerkungen vom 11.12.2026 – offen, noch nicht implementieren
+
+1. Den Untertitel «Zugführer · Eigener Arbeitsbereich» entfernen.
+2. «Letzte Meldung» seitlich neben «Stand und Auftrag» auf derselben Höhe anzeigen.
+3. Den Gesamtstatus im Abschnitt «Stand und Auftrag» ganz oben platzieren.
+4. Alle MBG-Felder kleiner darstellen und gemeinsam auf einer Zeile anordnen.
+5. Spalten der Personenliste einzeln ein- und ausblendbar machen.
+6. Im Personenbestand Zellen besonderer Statuskategorien (z. B. Vermisst) bei Werten ungleich 0 gelb oder rot hinterlegen; Zuordnung der Kategorien zu den Farben noch festlegen.
+7. Dieselbe gelbe/rote Hervorhebung bei besonderen Material- und Fahrzeugzuständen (z. B. Defekt, Zerstört, In Reparatur) für Werte ungleich 0 vorsehen.
+8. Entfernen von Fahrzeug-, Material- und Personenpositionen ermöglichen, einschliesslich vorgegebener Zeilen in den Bestandstabellen.
+9. Die Spalte «ZFhr-Fz» aus der Fahrzeugübersicht entfernen.
+10. Die Mittelübersicht als anklickbare SVG-Fahrzeugdarstellungen für die verschiedenen Fahrzeugtypen gestalten. Name/Nummer, Status, Tank und Munition immer anzeigen. Ein Klick öffnet Details wie Personal/Besatzung und Verlustmaterial.
+11. Die Spalte «Material» aus der Fahrzeugübersicht entfernen.
+12. Bei den Schlüsselgütern eine Kategorisierung gemäss Nachschubklassen I–VIII sowie die ungefähre Durchhaltefähigkeit ergänzen. Klassenzuordnung, Verbrauchsgrundlage und Zeiteinheit vor der Umsetzung festlegen.
+13. Bei Verbindungen/Funknetzen soll das Bearbeiten auch ohne inhaltliche Änderung den Aktualisierungszeitpunkt erneuern.
+
+Weitere Browser-Anmerkungen: Lagekarte und Bedienung – offen, noch nicht implementieren
+
+14. Die Standort-Schaltfläche direkt auf der Karte als Kartenbedienelement anbieten; der eigene Gerätestandort bleibt als blauer Punkt auf der Karte sichtbar.
+15. Den Kartenhintergrund ein- und ausblendbar machen, während Signaturen und Zeichenlayer sichtbar bleiben können.
+16. «Swisstopo-Layer per URL» seitlich neben der Karte positionieren, auf derselben Höhe wie der KADAS-Import.
+17. «KADAS-Layer importieren» ebenfalls seitlich neben der Karte und auf derselben Höhe wie der Swisstopo-Import positionieren.
+18. Den aktiven Zeichenlayer durch Anklicken eines schreibbaren Layers in der Layerliste setzen, statt über die bisherige Dropdown-Auswahl. Aktiven Layer eindeutig kennzeichnen.
+19. Die verschiedenen Layer untereinander in einer Seitenleiste neben der Karte anzeigen, statt oberhalb der Karte. Sichtbarkeit und aktive Layerauswahl getrennt bedienbar halten.
+20. Den gesamten verfügbaren Bildschirm für die Anwendung nutzen, besonders für die Lagekarte; die bisherige schmale Inhaltsbegrenzung aufheben.
+21. Die Liste «Karteneinträge» über einen auf- und zuklappbaren Bereich ein- und ausblendbar machen.
+22. Übergreifend bei Buttons und anderen Bedienelementen Text möglichst durch verständliche Symbole ersetzen und möglichst wenig sichtbaren Text verwenden. Erklärungen bei Bedarf als Tooltip und zugängliche Beschriftung anbieten.
+
+23. Fehler beim Import von Swisstopo-Layern beheben: Die Formen der Symbole werden nicht korrekt übernommen. Originalformen beim Import erhalten und korrekt auf der Karte darstellen.
+
+Weitere Browser-Anmerkungen: Synchromatrix – offen, noch nicht implementieren
+
+24. Das Statusfeature für Missionen und Synchromatrix-Einträge vollständig entfernen: keine Statusauswahl, Statusanzeigen, Statusmuster oder Statuslegende mehr. Dieser Wunsch ersetzt die frühere Anforderung, den Blockstatus als Füllmuster darzustellen.
+25. Die Schaltflächen «Informationen», «Kopieren» und «Einfügen» durch verständliche Symbole ersetzen; Tooltips und zugängliche Beschriftungen beibehalten. Konkretisierung von To-do 22.
+26. Die Bedienelemente der Synchromatrix-Werkzeugleiste sauber auf gleicher Höhe ausrichten: Zeitansicht, Startdatum, Tagesnavigation und neue Mission; einheitliche Abstände und Feld-/Buttonhöhen.
+
+Weitere Browser-Anmerkungen: Ausbildungskontrolle – offen, noch nicht implementieren
+
+27. Die Status-Dropdowns in den Ausbildungszellen entfernen. Pro Person und Ausbildungsinhalt ausschliesslich eine Checkbox anzeigen; angehakt = absolviert, nicht angehakt = offen. Bisherige Nachholen-Einträge bei der Umsetzung berücksichtigen.
+28. Die als doppelt markierten Exportmöglichkeiten «Excel-Ausbildungskontrolle exportieren» und «CSV exportieren» bereinigen und zu einer einzigen Export-Bedienung zusammenfassen; angebotene Dateiformate bei der Umsetzung festlegen.
+
+Weitere Browser-Anmerkungen: Kp-To-do-Liste – offen, noch nicht implementieren
+
+29. Den Bereich «Neue Aufgabe» einschliesslich Erfassungsformular oben auf der Kp-To-do-Seite platzieren, vor den Listenfiltern.
+30. Die Filter für Zuweisung/Zug, Status, Priorität, Ersteller und Zeitvorlage samt Zurücksetzen direkt über der Aufgabenliste platzieren; das Erfassungsformular darf nicht zwischen Filtern und Liste stehen.
+
+Weitere Browser-Anmerkung: Rapportliste – offen, noch nicht implementieren
+
+31. Das Tabellenlayout der Rapportliste verbessern: Aktionsspalte und «Öffnen»-Schaltflächen ausreichend breit gestalten, damit die Beschriftung nicht mitten im Wort umbricht. Spaltenbreiten, Abstände und Ausrichtung der Aktionen vereinheitlichen; Symbolbedienung gemäss To-do 22 berücksichtigen.
+
+Weitere Browser-Anmerkungen: Dateiablage – offen, noch nicht implementieren
+
+32. Die Suchfunktion «In diesem Ordner suchen» aus der Dateiablage entfernen.
+33. «Neuer Ordner / Ordner erstellen» als kompaktes Symbol direkt über der Ordneransicht anbieten, statt als dauerhaft sichtbares Formular.
+34. Den aktuellen Ordnerpfad deutlicher und gut erkennbar anzeigen.
+35. Das dauerhaft sichtbare Uploadformular durch eine Plus-Schaltfläche ersetzen. Diese rechts in der Aktionsspalte der jeweiligen Ordnerzeile platzieren (Position der Anmerkung 5), um Dateien direkt in diesen Ordner hochzuladen. Die Anmerkungen 4 und 5 beziehen sich auf dieselbe Funktion.
+
+Weitere Browser-Anmerkung: Feature Requests – offen, noch nicht implementieren
+
+36. Die Schaltfläche «Dafür stimmen» bei Feature Requests durch ein Daumen-hoch-Symbol ersetzen. Stimmenzahl weiterhin anzeigen und den eigenen Abstimmungszustand erkennbar machen; Tooltip und zugängliche Beschriftung vorsehen. Konkretisierung von To-do 22.
+
+Weitere Browser-Anmerkungen: Kompanieübersicht – offen, noch nicht implementieren
+
+37. Die Spalte «Letzte Meldung» aus der Vergleichstabelle der Kompanielage entfernen.
+38. In «Letzte Aktualisierung» die verstrichene Zeit seit der letzten Aktualisierung in Stunden und Minuten anzeigen (z. B. «1 h 15 min»), statt Datum und Uhrzeit.
+39. Den Erklärungstext «Summe der erfassten Bestände aller Züge. Fehlende Meldungen sind nicht als Nullbestand bestätigt.» aus der Kompanieübersicht entfernen.
+40. Die Überschrift «Kp · Summierte Bestände» entfernen; die Bestandstabellen beibehalten.
+41. In der Kompanieübersicht die Fahrzeugbestände vor den Schlüsselsystemen anzeigen.
+42. Die Zugdetailansicht der Kompanieübersicht kompakter formatieren: zusammengehörige Angaben und Abschnitte nebeneinander statt durchgehend untereinander anordnen, Abstände reduzieren und Felder sauber ausrichten.
+43. Die individuelle Personenliste aus der Zugdetailansicht der Kompanieübersicht herausnehmen; Personenbestand und individuelle Personenliste dabei getrennt behandeln. Dieser Punkt verlangt keine Löschung von Personendaten.
+
+Weitere Browser-Anmerkungen: Rapport-Präsentationsmodus – offen, noch nicht implementieren
+
+44. Den aktuellen Stand des Rapports im Präsentationsmodus klarer und grösser darstellen: aktueller Abschnitt, Thema, beitragende Einheit/Person sowie Position im Ablauf (z. B. «Beitrag 1 von 38»).
+45. Das Hinzufügen von Dateien im Präsentationsmodus funktionsfähig machen; die angezeigte Schaltfläche «+ Dateien» ist laut Rückmeldung dort derzeit nicht nutzbar.
+46. Doppelte Beschriftungen im Präsentationsmodus vermeiden: Thema und beitragende Einheit/Person klar unterscheiden und identische Angaben wie «Kp Kdt» nicht unmittelbar doppelt anzeigen. Zusammenfassung der Anmerkungen 3 und 4.
+47. Im Präsentationsmodus bei jedem Benutzer und jedem Rapportpunkt das Hinzufügen von Stichpunkten ermöglichen, auch bei bisher leeren Beiträgen anderer Benutzer/Einheiten. Erforderliche Schreibrechte entsprechend diesem Wunsch bei der Umsetzung anpassen.
+
+Ende der Browser-Anmerkungen
+
 - Gast User Account: wo simulierte Beispiel Daten angezeigt werden und auch alle Ansichten (so wie jetzt verfügbar sind)
 - Erstelle für jeden Zug simulierte Daten: jeder zug soll 1 Leutnant, 2 Grfhr und 9 Sdt haben.
 - taktische Symbole add
 - Edit of taktische Symbole
-- Synchromatrix: Block mit Status nicht als Text sondern z.B. Muster der Füllung des Blocks
+- Überholt durch To-do 24: Synchromatrix-Blockstatus als Füllmuster darstellen. Neuer Wunsch: Statusfeature vollständig entfernen.
 - Safety Features: Admin kann neues Passwort setzen. einzelne/alle User ausloggen. geschieht auch regelmässig
+- kp kdt muss auch blaue Linien hinzufügen können
+- Fz: Verlustmaterial Liste möglich
+- User Auswahl: Symbole taktische
+- Karte: Layers: Edit Auswahl ob shared or not
+- Karten: Schreibzugriff? Kdt kann wegnehmen. über Button nehmbar. Automatisch log out nach einigen Sek
+- Users: New Accounts addable/remove (Det Rot)
+- Zuweisung von Fz/Pers zu anderen Accounts.
+- Fz ist in einem Z registreirt, wrid jedoch Dets zugewiesen. Dets auf Stufe Kp erhalten eigenen Account.
+- Aktueller Zustand vs geplanter Zustand möglich.
+- Synchromatrix immer bei aktueller Zeit starten.
+- Synchro mit Linie
+- Synchro: mehrere Zeit config: 24h, 12h, gz Woche, heute&morgen
+- Kp: Verteilung neuer Befehl: Message, FileShare
+- FileShare wie Infowand, mit Zeit letztem Update
+- Kp Dets:
+	- Wache
+- Admin: Logs von allem was gemacht wurde
+- Sitzungsprotokolle Write and Send
 
+
+V3
+- Bearbeitbar/Sync import von U Liste MilO
+- Falls Sdt Level: Mdg von Verlustmaterial
 
 
 
@@ -33,7 +135,7 @@ TODO
 - Ausbildungskontrolle: Text von Status entfernen pro Person
 - Statusübersicht: jede Tabelle: Zeile löschbar, rename und add möglich. 
 - Statusübrsicht: Berechnung von Verfügbar funktioniert nicht.
-
+- Tabellen: Spaltengrösse veränderbar
 
 Ausbildungskontrolle
 - einfache Hacken setzen

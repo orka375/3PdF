@@ -1,0 +1,3 @@
+Synthetische Testdatei fuer die gemeinsame Dateiablage.
+Dieser Inhalt wurde ausschliesslich fuer den Upload-/Download-Funktionstest erzeugt.
+Keine Projektinhalte und keine persoenlichen Daten.

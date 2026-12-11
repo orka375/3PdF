@@ -12,7 +12,8 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
 from .models import PlanningItem, MatrixLayout, PlanningAttachment
-from .permissions import account, UNITS
+from .permissions import account, UNITS, readable_units
+from .rapport_templates import task_participants, ACTORS
 
 CATEGORIES = ('Führung', 'ROT', 'BLAU', 'Andere')
 ACTORS = (*UNITS, 'Kp Kdt')
@@ -32,7 +33,26 @@ def actor(role):
     return 'Kp Kdt' if role['role'] == 'kp' else role['unit']
 
 
+def actors(role):
+    return (*dict.fromkeys((*UNITS, *readable_units(role))), 'Kp Kdt')
+
+
+def detachment_scope(item):
+    from .models import Detachment
+    names = set(Detachment.objects.values_list('name', flat=True))
+    values = item.payload
+    return names.intersection((item.creator, values.get('unit'), values.get('missionUnit'), values.get('responsibleUnit')))
+
+
 def can_read(item, role):
+    dets = detachment_scope(item)
+    if dets:
+        return dets.issubset(readable_units(role)) and item.kind == 'entry'
+    if role.get('isDetachment') or role['role'] == 'admin':
+        return False
+    participants = task_participants(item)
+    if participants is not None:
+        return actor(role) in participants
     if item.kind == 'todo' or role['role'] == 'kp':
         return True
     values = item.payload
@@ -40,7 +60,14 @@ def can_read(item, role):
             or values['unit'] == role['unit'] or (values['kind'] != 'vorhaben' and not values['unit']))
 
 
+def is_drap_todo(item):
+    source = getattr(item, 'rapport_point', None) if item.kind == 'todo' else None
+    return source is not None and source.rapport.template == 'drap'
+
+
 def can_write(item, role):
+    if role['role'] == 'admin' or not can_read(item, role):
+        return False
     values = item.payload
     command = role['role'] == 'kp'
     if item.kind == 'todo':
@@ -84,6 +111,9 @@ def clock(value, midnight=False):
 def validate_todo(values):
     result = {key: clean(values.get(key, ''), limit, key in ('title', 'assignee'))
               for key, limit in (('title', 160), ('assignee', 120), ('date', 10), ('time', 5), ('timePreset', 20))}
+    from .models import Detachment
+    if Detachment.objects.filter(name=result['assignee']).exists():
+        raise ValueError('Detachemente nehmen nicht an Rapporten oder Kp-ToDos teil.')
     result['priority'] = enum(values.get('priority'), ('A', 'B', 'C'))
     result['done'] = values.get('done', False)
     if type(result['done']) is not bool:
@@ -102,17 +132,16 @@ def validate_entry(values, role):
         ('title', 160), ('details', 1000), ('owner', 120), ('laneId', 64), ('customResponsible', 120))}
     result['kind'] = enum(values.get('kind', 'zeitblock'), ('zeitblock', 'vorhaben'))
     result['category'] = enum(values.get('category'), CATEGORIES)
-    result['missionState'] = enum(values.get('missionState', 'Geplant'), STATES)
     result['date'] = day(values.get('date'))
     result['start'] = clock(values.get('start'))
     result['end'] = clock(values.get('end'), result['kind'] == 'zeitblock')
     if result['category'] == 'Führung' and role['role'] != 'kp':
         raise Denied('Nur Kp Kdt darf Führung bearbeiten.')
     if result['kind'] == 'vorhaben':
-        result['missionUnit'] = enum(values.get('missionUnit'), (*ACTORS, 'TaskForce'))
-        result['responsibleUnit'] = enum(values.get('responsibleUnit'), ACTORS)
+        result['missionUnit'] = enum(values.get('missionUnit'), (*actors(role), 'TaskForce'))
+        result['responsibleUnit'] = enum(values.get('responsibleUnit'), actors(role))
         destination = result['responsibleUnit'] if result['missionUnit'] == 'TaskForce' else result['missionUnit']
-        if result['missionUnit'] == 'TaskForce' and destination not in UNITS:
+        if result['missionUnit'] == 'TaskForce' and destination not in actors(role)[:-1]:
             raise ValueError('TaskForce benötigt einen verantwortlichen Zug.')
         result['unit'] = '' if destination == 'Kp Kdt' else destination
         result['block'] = 'Züge' if result['unit'] else 'Allgemein'
@@ -124,25 +153,35 @@ def validate_entry(values, role):
         result['resources'] = {key: clean(resources.get(key, ''), 200) for key in RESOURCE_FIELDS}
     else:
         result['block'] = enum(values.get('block'), ('Züge', 'Allgemein', 'Rahmenprogramm'))
-        result['unit'] = enum(values.get('unit', ''), ('', *UNITS))
+        result['unit'] = enum(values.get('unit', ''), ('', *actors(role)[:-1]))
         if (result['block'] == 'Züge') != bool(result['unit']):
             raise ValueError('Zugblock benötigt einen Zug.')
         if role['role'] == 'zug' and (result['block'] != 'Züge' or result['unit'] != role['unit']):
             raise Denied('Nur eigene Zugblöcke sind bearbeitbar.')
         clean(result['owner'], 120, True)
         result['endDate'] = result['date']
+    if role.get('isDetachment') and result['unit'] != role['unit']:
+        raise Denied('Detachemente dürfen nur ihre eigenen Blöcke und Vorhaben bearbeiten.')
     if result['endDate'] + result['end'] <= result['date'] + result['start']:
         raise ValueError('Das Ende muss nach dem Start liegen.')
     return result
 
 
 def layout_readable(unit, category, role):
+    from .models import Detachment
+    if Detachment.objects.filter(name=unit).exists():
+        return unit in readable_units(role)
+    if role.get('isDetachment') or role['role'] == 'admin':
+        return False
     return role['role'] == 'kp' or category == 'Führung' or unit in (role['unit'], 'Kp Kdt')
 
 
 def item_record(item):
-    return {**item.payload, 'id': str(item.id), 'version': item.version, 'createdBy': item.creator,
+    participants = task_participants(item)
+    return {**{key:value for key,value in item.payload.items() if key != 'missionState'}, 'id': str(item.id), 'version': item.version, 'createdBy': item.creator,
             'createdAt': item.created_at.isoformat(), 'updatedAt': item.updated_at.isoformat(),
+            **({'sourceRapportTemplate': item.rapport_point.rapport.template,
+                'sourceRapportParticipants': participants} if participants is not None else {}),
             **({'attachments': [{'id': str(file.id), 'name': file.name} for file in item.attachments.all()]} if item.kind == 'entry' else {})}
 
 
@@ -152,7 +191,7 @@ def layout_record(row):
 
 def snapshot(role):
     result = {'todos': [], 'entries': [], 'layouts': []}
-    for item in PlanningItem.objects.prefetch_related(Prefetch('attachments', queryset=PlanningAttachment.objects.defer('contents'))):
+    for item in PlanningItem.objects.select_related('rapport_point__rapport').prefetch_related(Prefetch('attachments', queryset=PlanningAttachment.objects.defer('contents'))):
         if can_read(item, role):
             result['todos' if item.kind == 'todo' else 'entries'].append(item_record(item))
     result['layouts'] = [layout_record(row) for row in MatrixLayout.objects.all() if layout_readable(row.unit, row.category, role)]
@@ -160,7 +199,7 @@ def snapshot(role):
 
 
 def save_layout(payload, role):
-    unit = enum(payload.get('unit'), ACTORS)
+    unit = enum(payload.get('unit'), actors(role))
     category = enum(payload.get('category'), CATEGORIES)
     if role['role'] != 'kp' and (unit != role['unit'] or category == 'Führung'):
         raise Denied('Diese Linie ist schreibgeschützt.')
@@ -247,7 +286,12 @@ def apply_change(payload, uploads, role, user):
         values = payload.get('values')
         if not isinstance(values, dict):
             raise ValueError('Ungültiger Eintrag.')
+        if role.get('isDetachment') and kind != 'entry':
+            raise Denied('Detachemente haben keine Rapport- oder ToDo-Teilnahme.')
         normalized = validate_todo(values) if kind == 'todo' else validate_entry(values, role)
+        participants = task_participants(item) if item else None
+        if participants is not None and set(participants) != set(ACTORS) and normalized['assignee'] not in participants:
+            raise ValueError('Das ToDo kann nur einem Teilnehmer seines Rapportabschnitts zugewiesen werden.')
         if kind == 'todo' and uploads:
             raise ValueError('Aufgaben haben keine Anhänge.')
         item = item or PlanningItem(id=identifier, kind=kind, creator=actor(role), created_by=user, version=0)
@@ -265,10 +309,12 @@ def apply_change(payload, uploads, role, user):
 @require_http_methods(['GET', 'POST'])
 def planning(request):
     role = account(request.user)
-    if not role or role['role'] not in ('kp', 'zug'):
+    if not role or role['role'] not in ('kp', 'zug', 'admin'):
         return JsonResponse({'error': 'Zugriff verweigert.'}, status=403)
     if request.method == 'GET':
         return JsonResponse(snapshot(role))
+    if role['role'] == 'admin':
+        return JsonResponse({'error': 'Planungsansicht ist schreibgeschützt.'}, status=403)
     try:
         uploads = {}
         if request.content_type == 'multipart/form-data':
@@ -296,7 +342,7 @@ def planning(request):
 @require_http_methods(['GET'])
 def attachment(request, identifier):
     role = account(request.user)
-    if not role or role['role'] not in ('kp', 'zug'):
+    if not role or role['role'] not in ('kp', 'zug', 'admin'):
         return JsonResponse({'error': 'Zugriff verweigert.'}, status=403)
     file = PlanningAttachment.objects.defer('contents').filter(pk=identifier).first()
     if not file or not any(can_read(item, role) for item in file.items.all()):

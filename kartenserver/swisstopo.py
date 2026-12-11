@@ -94,6 +94,11 @@ def parse_kml(raw):
     name = (root.findtext('.//{*}Document/{*}name') or 'Swisstopo-Zeichnung').strip()[:100]
     features, skipped = [], 0
     styles = {element.get('id'): element for element in root.iter() if element.tag.rsplit('}', 1)[-1] == 'Style' and element.get('id')}
+    style_maps = {}
+    for node in root.findall('.//{*}StyleMap'):
+        normal = next((pair for pair in node.findall('{*}Pair') if pair.findtext('{*}key') == 'normal'), None)
+        if normal is not None:
+            style_maps[node.get('id')] = normal.findtext('{*}styleUrl','').lstrip('#')
 
     def color(value, fallback):
         if value and re.fullmatch(r'[0-9a-fA-F]{8}', value):
@@ -119,7 +124,8 @@ def parse_kml(raw):
         title = placemark.findtext('{*}name', '').strip()[:100]
         style = placemark.find('{*}Style')
         if style is None:
-            style = styles.get(placemark.findtext('{*}styleUrl', '').lstrip('#'))
+            key = placemark.findtext('{*}styleUrl', '').lstrip('#')
+            style = styles.get(style_maps.get(key,key))
         find = lambda path, default=None: style.findtext(path, default) if style is not None else default
         stroke, opacity = color(find('{*}LineStyle/{*}color') or find('{*}IconStyle/{*}color') or find('{*}LabelStyle/{*}color'), '#154e9d')
         fill, fill_opacity = color(find('{*}PolyStyle/{*}color'), stroke)
@@ -132,6 +138,29 @@ def parse_kml(raw):
         properties = {'name': title, 'color': stroke, 'opacity': opacity, 'weight': width,
             'fillColor': fill, 'fillOpacity': fill_opacity * 0.35 if find('{*}PolyStyle/{*}color') is None else fill_opacity,
             'fill': find('{*}PolyStyle/{*}fill') != '0', 'stroke': find('{*}PolyStyle/{*}outline') != '0'}
+        icon = find('{*}IconStyle/{*}Icon/{*}href')
+        if icon:
+            icon = urljoin(value, icon)
+            parsed_icon = urlsplit(icon)
+            if parsed_icon.scheme == 'https' and (parsed_icon.hostname or '').endswith(('.geo.admin.ch','.swisstopo.admin.ch')):
+                properties['iconUrl'] = icon
+        for key, path, default, maximum in [('iconScale','{*}IconStyle/{*}scale',1,5),('iconHeading','{*}IconStyle/{*}heading',0,360)]:
+            try:
+                number = float(find(path,str(default)))
+                properties[key] = number if math.isfinite(number) and 0 <= number <= maximum else default
+            except ValueError:
+                properties[key] = default
+        hotspot = style.find('{*}IconStyle/{*}hotSpot') if style is not None else None
+        if hotspot is not None:
+            for axis in ('x','y'):
+                try:
+                    coordinate = float(hotspot.get(axis,'0.5'))
+                    if hotspot.get(axis+'units') == 'pixels':
+                        coordinate /= 32
+                    if math.isfinite(coordinate) and 0 <= coordinate <= 1:
+                        properties['iconAnchor'+axis.upper()] = coordinate
+                except ValueError:
+                    pass
         found = False
         for geometry in placemark.iter():
             kind = geometry.tag.rsplit('}', 1)[-1]

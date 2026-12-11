@@ -6,7 +6,7 @@ const path = require('node:path');
 const {spawnSync} = require('node:child_process');
 const root = path.join(__dirname, '..');
 const html = fs.readFileSync(path.join(root, '3PdF-Grundgeruest.html'), 'utf8');
-const source = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(match => match[1]).join('\n').replace('bootstrapMapSession();', '');
+const source = require('./app-source.cjs')(html);
 const catalogue = html.split('<script type="application/json" id="map-symbol-catalog">')[1].split('</script>')[0];
 
 function setup() {
@@ -14,8 +14,8 @@ function setup() {
   const content = {querySelector: () => null, querySelectorAll: () => [], addEventListener: (event, fn) => (handlers[event] ??= []).push(fn)};
   const context = vm.createContext({structuredClone, Intl, Date, URL, URLSearchParams, TextEncoder, console,
     crypto: require('node:crypto').webcrypto,
-    document: {querySelector: key => key === '#map-symbol-catalog' ? {textContent:catalogue} : content,
-      querySelectorAll: () => [], documentElement: {hasAttribute: () => false}},
+    document: {addEventListener(){}, querySelector: key => key === '#map-symbol-catalog' ? {textContent:catalogue} : content,
+      querySelectorAll: () => [], documentElement: {getAttribute:()=>null, hasAttribute: () => false}},
     localStorage:{getItem:key => stored.get(key), setItem:(key, value) => stored.set(key, value)},
     FormData:class {
       constructor(form) { this.values = form.values; }

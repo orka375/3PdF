@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import secrets
+import socket
 import subprocess
 import sys
 
@@ -34,9 +35,17 @@ def start(config):
 
 
 def environment(config, testing=False):
+    hosts = {'localhost', '127.0.0.1', socket.gethostname().lower()}
+    try:
+        hosts.update(info[4][0] for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET))
+    except OSError:
+        pass
+    hosts.update(config.get('lan_hosts', []))
+    if testing:
+        hosts.add('testserver')
     os.environ.update({
-        'PDF3_SECRET_KEY': config['secret_key'], 'PDF3_DEBUG': '1',
-        'PDF3_HOSTS': 'localhost,127.0.0.1,testserver',
+        'PDF3_SECRET_KEY': config['secret_key'], 'PDF3_DEBUG': '1', 'PDF3_DEV_VIEWS': '1',
+        'PDF3_HOSTS': ','.join(sorted(hosts)),
         'PDF3_DB_HOST': '127.0.0.1', 'PDF3_DB_PORT': str(config['port']),
         'PDF3_DB_NAME': 'pdf3_local',
         'PDF3_DB_USER': 'postgres' if testing else 'pdf3_app',
@@ -58,6 +67,9 @@ def setup():
             'accounts': {name: secrets.token_urlsafe(18) for name in ('dev-ambos', 'dev-bivio', 'dev-kdo', 'dev-kp', 'dev-admin')},
         }, indent=2), encoding='utf-8')
     config = configuration()
+    if 'dev-canale' not in config['accounts']:
+        config['accounts']['dev-canale'] = secrets.token_urlsafe(18)
+        CONFIG.write_text(json.dumps(config, indent=2), encoding='utf-8')
     if not (DATA / 'PG_VERSION').exists():
         password_file = LOCAL / 'init-password.tmp'
         password_file.write_text(config['admin_password'], encoding='utf-8')
@@ -83,7 +95,7 @@ def setup():
     call_command('migrate', interactive=False)
     for name in ('Kp Kdt', 'Kdo Z', 'Ambos', 'Bivio', 'Canale'):
         Group.objects.get_or_create(name=name)
-    roles = {'dev-ambos': 'Ambos', 'dev-bivio': 'Bivio', 'dev-kdo': 'Kdo Z', 'dev-kp': 'Kp Kdt'}
+    roles = {'dev-ambos': 'Ambos', 'dev-bivio': 'Bivio', 'dev-canale': 'Canale', 'dev-kdo': 'Kdo Z', 'dev-kp': 'Kp Kdt'}
     for name, password in config['accounts'].items():
         user = User.objects.filter(username=name).first()
         if user is None:
@@ -118,7 +130,19 @@ def main():
     if args.command == 'test':
         execute_from_command_line(['django', 'test', 'kartenserver', '--noinput'])
     else:
-        execute_from_command_line(['django', 'runserver', '127.0.0.1:8000', '--noreload'])
+        print('Anmeldung auf diesem PC: http://127.0.0.1:8000/login/', flush=True)
+        for host in sorted(hosts_for_lan(config)):
+            print(f'LAN-Zugriff: http://{host}:8000/', flush=True)
+        execute_from_command_line(['django', 'runserver', '0.0.0.0:8000', '--noreload'])
+
+
+def hosts_for_lan(config):
+    hosts = set(config.get('lan_hosts', []))
+    try:
+        hosts.update(info[4][0] for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET))
+    except OSError:
+        pass
+    return {host for host in hosts if host not in ('localhost', '127.0.0.1')}
 
 
 if __name__ == '__main__':

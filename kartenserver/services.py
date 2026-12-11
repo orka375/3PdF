@@ -31,7 +31,7 @@ class PersonAccessDenied(Exception):
 
 
 def person_record(person):
-    return {"id": str(person.id), "unit": person.unit, "rank": person.rank,
+    return {"id": str(person.id), "unit": person.unit, 'homeUnit': person.home_unit or person.unit, "rank": person.rank,
             "name": person.name, "role": person.role, "assignment": person.assignment, "location": person.location,
             "exerciseLocation": person.exercise_location, "comment": person.comment, "version": person.version,
             "updatedAt": person.updated_at.isoformat()}
@@ -77,5 +77,5 @@ def save_people(payload, unit, user):
                 person.updated_by = user
                 person.save()
             else:
-                Person.objects.create(id=key, unit=unit, created_by=user, updated_by=user, **values)
+                Person.objects.create(id=key, unit=unit, home_unit=unit, created_by=user, updated_by=user, **values)
         Person.objects.filter(id__in=[key for key, _ in removed], unit=unit).delete()

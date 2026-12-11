@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
 const html = fs.readFileSync(path.join(__dirname, '..', '3PdF-Grundgeruest.html'), 'utf8');
-const source = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(match => match[1]).join('\n').replace('bootstrapMapSession();', '');
+const source = require('./app-source.cjs')(html);
 const catalogue = html.split('<script type="application/json" id="map-symbol-catalog">')[1].split('</script>')[0];
 const short = 'https://s.geo.admin.ch/vfw5gv6nuls3';
 const drawing = 'https://public.geo.admin.ch/api/kml/files/test-drawing';
@@ -17,8 +17,8 @@ function setup(server = true) {
   const calls = [];
   const context = vm.createContext({structuredClone, Intl, Date, URL, URLSearchParams, TextEncoder, AbortSignal,
     crypto:require('node:crypto').webcrypto,
-    document:{cookie:'', querySelector:key => key === '#map-symbol-catalog' ? {textContent:catalogue} : key === '#notice' ? message : content,
-      querySelectorAll:()=>[], documentElement:{hasAttribute:()=>server}},
+    document:{addEventListener(){}, cookie:'', querySelector:key => key === '#map-symbol-catalog' ? {textContent:catalogue} : key === '#notice' ? message : content,
+      querySelectorAll:()=>[], documentElement:{getAttribute:()=>null,hasAttribute:()=>server}},
     localStorage:{getItem:key=>stored.get(key),setItem:(key,value)=>stored.set(key,value)},
     fetch:async url => {
       calls.push(url);

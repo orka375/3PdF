@@ -4,6 +4,7 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = os.environ["PDF3_SECRET_KEY"]
 DEBUG = os.environ.get("PDF3_DEBUG") == "1"
+DEV_VIEWS = DEBUG and os.environ.get("PDF3_DEV_VIEWS") == "1"
 ALLOWED_HOSTS = os.environ.get("PDF3_HOSTS", "localhost,127.0.0.1").split(",")
 ROOT_URLCONF = "kartenserver.urls"
 INSTALLED_APPS = ["django.contrib.admin", "django.contrib.auth", "django.contrib.contenttypes",
@@ -30,3 +31,6 @@ SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = not DEBUG
 LOGIN_REDIRECT_URL = "/"
 WSGI_APPLICATION = "kartenserver.wsgi.application"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+# Private storage: never expose this directory as a public media/static URL.
+PDF3_SHARE_ROOT = Path(os.environ.get('PDF3_SHARE_ROOT', str(BASE_DIR / '.local' / 'shared-files')))
+PDF3_SHARE_MAX_FILE_BYTES = 50 * 1024 * 1024
