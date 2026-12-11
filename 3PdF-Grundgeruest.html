@@ -4735,7 +4735,7 @@ function renderMapDraftFields() {
   const rendered=Object.fromEntries(keys.map(key=>[key,mapFieldHtml(key,values[key]??entry?.defaults?.[key]??'')]));
   const phase=symbol==='svg:tactical:phase';
   const titleInput='<label class="map-object-name">'+(phase?'Name der Phasenlinie':'Name / Bezeichnung (optional)')+
-    '<input name="title" maxlength="100" value="'+esc(title||'')+'"></label>';
+    '<input name="title" maxlength="'+(phase?'50':'100')+'" value="'+esc(title||'')+'"></label>';
   if(phase)delete rendered.designation;
   const preview=['formation-svg','chapter3-svg'].includes(entry?.renderer)?
     '<div class="signature-preview" data-signature-preview aria-label="Symbolvorschau"></div>':'';
@@ -4821,8 +4821,10 @@ function startMapModify(id) {
   focusMapObject(id);
   const properties = object.feature.properties || {};
   const resolved = signatureLibrary.normalise(properties.symbol,properties.symbolValues,object.kind);
-  const symbol = resolved.symbol;
-  beginMapEdit({...object,layer,symbol:symbol || '',values:{...mapSymbols[symbol]?.defaults,...resolved.values},
+  const symbol=resolved.symbol||{room:'svg:point',access:'svg:line',area:'svg:area'}[object.kind];
+  const phase=symbol==='svg:tactical:phase';
+  const title=phase && !object.title ? (resolved.values?.designation==='PhL'?'':resolved.values?.designation||'') : object.title;
+  beginMapEdit({...object,title,layer,symbol,values:{...mapSymbols[symbol]?.defaults,...resolved.values},
     points:editableMapPoints(object)});
   content.querySelector('[data-map-draft-fields] input').focus();
 }
