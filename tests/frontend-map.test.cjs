@@ -198,3 +198,11 @@ test('duplication produces an independent, visibly shifted editable map draft', 
   assert.equal(draft.points.length,2);
   assert.ok(draft.points[0][0]>46.9);
 });
+
+
+test('regulation-specific tactical line defaults remain black until explicitly overridden', () => {
+  const {run}=setup();
+  assert.equal(run("mapValuesWithDefaultStyle('access',mapSymbols['svg:tactical:phase']).lineColor"), '#171717');
+  run("data.preferences[accountKey()]={mapStyles:{access:{lineColor:'#123456',lineWidth:'4',lineStyle:'dashed'}}};");
+  assert.equal(run("mapValuesWithDefaultStyle('access',mapSymbols['svg:tactical:phase']).lineColor"), '#123456');
+});
