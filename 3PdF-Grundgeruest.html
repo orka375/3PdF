@@ -713,7 +713,7 @@ function reportGroups(chapter, report) {
   return reportTables[chapter].map(group => ({...group, chapter, labels:report[chapter]?._labels?.[group.title] || {}, rows:[...group.rows, ...(custom[group.title] || [])].filter(row => !(report[chapter]?._hidden?.[group.title] || []).includes(row))}));
 }
 
-function aggregateReport(chapter, scope = baseUnits) {
+function aggregateReport(chapter, scope = units) {
   const values = {_rows:{}};
   for (const group of reportTables[chapter]) {
     const extras = [...new Set(scope.flatMap(unit => statusReport(unit)[chapter]?._rows?.[group.title] || []))];
@@ -735,7 +735,7 @@ function companyInventory(visible) {
       (visible.includes('vehicles') ? fleetSummary() : '') + '</section>';
 }
 
-function fleetSummary(scope = baseUnits) {
+function fleetSummary(scope = units) {
   const companyVehicles = data.vehicles.filter(vehicle => scope.includes(vehicle.unit));
   const groups = [...new Set(companyVehicles.map(vehicle => vehicle.type || 'Ohne Typ'))];
   const states = ['Verfügbar', 'Defekt', 'Zerstört', 'In Reparatur'];
@@ -749,7 +749,7 @@ function fleetSummary(scope = baseUnits) {
 }
 
 function companyStatusSummary() {
-  const rows = baseUnits.map(unit => {
+  const rows = units.map(unit => {
     const report = statusReport(unit);
     const total = report.stand?.total;
     const people = data.people.filter(person => person.unit === unit).length;
@@ -895,7 +895,7 @@ function refreshStatusOverview() {
 }
 
 function refreshPersonStatus() {
-  content.querySelector('[data-person-status]').innerHTML = personStatus(view === 'kp', view === 'kp' ? (companyStatusSelection ? [companyStatusSelection] : baseUnits) : null);
+  content.querySelector('[data-person-status]').innerHTML = personStatus(view === 'kp', view === 'kp' ? (units.includes(companyStatusSelection) ? [companyStatusSelection] : units) : null);
 }
 
 function refreshConnections() {
@@ -1062,7 +1062,8 @@ content.addEventListener('click', event => {
 });
 
 function companyStatusView() {
-  const scope = companyStatusSelection && units.includes(companyStatusSelection) ? [companyStatusSelection] : baseUnits.filter(unit => units.includes(unit));
+  if (!units.includes(companyStatusSelection)) companyStatusSelection = '';
+  const scope = companyStatusSelection ? [companyStatusSelection] : [...new Set(units)];
   const summary = !companyStatusSelection;
   const report = summary ? null : statusReport(scope[0]);
   const table = (headers, rows) => '<div class="table-scroll"><table><thead><tr>' + headers.map(label => '<th scope="col">' + esc(label) + '</th>').join('') + '</tr></thead><tbody>' + rows.map(row => '<tr>' + row.map((cell,i) => '<' + (i===0?'th scope="row"':'td') + '>' + cell + '</' + (i===0?'th':'td') + '>').join('') + '</tr>').join('') + '</tbody></table></div>';
@@ -2405,7 +2406,7 @@ function fillPreviewLogistics(names) {
 
 function detachmentSelector() {
   const role = sessionAccount?.role || detachmentObserverRole || view;
-  if (!['kp','admin'].includes(role)) return '';
+  if (role !== 'admin' && !(role === 'kp' && observerMode())) return '';
   const visible = detachments.filter(row => role === 'kp' ? row.visibleKp : row.visibleAdmin);
   return '<div class="inline form"><label>Arbeitsbereich<select data-observe-detachment><option value="">' +
     (role === 'admin' ? 'Administration' : 'Kompanie') + '</option>' + options(visible.map(row => row.name), observedDetachment) +
