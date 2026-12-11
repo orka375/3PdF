@@ -26,6 +26,21 @@ function countRowActions(group, row) {
     uiIcon('−','Position entfernen',attributes + ' data-count-action="remove"') + '</span>';
 }
 function vehicleSvg(vehicle) {
+  const kind = String(vehicle.type || '').toLowerCase();
+  const shapes = [
+    [/eagle v$|eagle 5$/, 'M16 56 36 35h78l25 18h20v20H16z M48 39h25v15H34z M82 39h28l18 15H82z M77 35V23h34v12', [43,135]],
+    [/eagle/, 'M20 52 48 31h59l29 21h20v21H20z M57 36h23v16H39z M88 36h16l20 16H88z', [47,133]],
+    [/g-klasse/, 'M18 53h24V30h72l20 23h24v20H18z M49 35h28v18H49z M85 35h24l15 18H85z', [43,135]],
+    [/duro/, 'M16 25h94v48H16z M110 40h29l22 20v13h-51z M117 45h19l14 15h-33z', [39,78,138]],
+    [/anhänger|anhaenger/, 'M20 38h118v34H20z M138 67h28l9 6 M25 43h108', [65,105]],
+    [/piranha|piranhja/, 'M12 55 35 35h103l28 20v18H12z M70 35V24h38v11', [32,68,104,140]],
+    [/lkw/, 'M10 20h100v53H10z M110 31h32l23 22v20h-55z M119 37h19l15 16h-34z', [32,65,140]],
+    [/jumpy/, 'M15 34h110l35 27v12H15z M105 39h17l23 20h-40z M25 40h65v18H25z', [40,135]],
+    [/^pw$/, 'M15 57h23l23-23h55l28 23h19v16H15z M65 39h20v17H49z M92 39h20l20 17H92z', [43,136]]
+  ];
+  const shape = shapes.find(([pattern]) => pattern.test(kind));
+  if (shape) return '<svg class="vehicle-svg" viewBox="0 0 180 100" role="img" aria-label="' + esc(vehicle.type) + '"><g fill="currentColor" fill-opacity=".15" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><path d="' + shape[1] + '"/>' + shape[2].map(x => '<circle cx="' + x + '" cy="75" r="12"/>').join('') + '</g></svg>';
+
   const type = String(vehicle.type || '').toLowerCase();
   const tracks = /pz|panzer/.test(type), cargo = /duro/.test(type), armored = /eagle/.test(type);
   const body = tracks ? '<path d="M28 52h125l-9-20H67L54 44H28z"/><path d="M81 32V19h40v13m-16-13 47-5"/>' :
@@ -158,7 +173,7 @@ function decorateWorkspace() {
   for (const section of content.querySelectorAll('.status-chapter')) {
     const title = section.querySelector(':scope > h2');
     if (title?.textContent === 'MBG') section.classList.add('mbg-chapter');
-    if (title?.textContent === 'Stand und Auftrag' && !title.closest('.chapter-heading')) {
+    if (title?.textContent === 'Allgemein' && !title.closest('.chapter-heading')) {
       const row=document.createElement('div'); row.className='chapter-heading'; section.insertBefore(row,title); row.append(title);
       const timestamp=section.querySelector(':scope > p'); if(timestamp) row.append(timestamp);
     }
@@ -221,10 +236,26 @@ function installWorkspaceUI() {
       const available=row.querySelector('[data-available]');
       if(available&&stock)available.textContent=stock.value===''?'–':Number(stock.value)-cells.filter(input=>input!==stock).reduce((sum,input)=>sum+Number(input.value||0),0);
     }
+    if (field.name === 'hours' && field.closest('[data-simple-status="food"]')) field.closest('form').querySelector('[data-food-hours]').textContent = field.value + ' h';
     const form=field.closest('[data-sustainment]');if(form){const fields=new FormData(form);for(const id of supplyClassIds){const stock=Number(fields.get(id+'-stock')),used=Number(fields.get(id+'-used')),daily=Number(fields.get(id+'-daily'));form.querySelector('[data-supply-duration="'+id+'"]').textContent=daily>0?(Math.max(0,stock-used)/daily).toFixed(1)+' d':'Bedarf fehlt';}}
   });
   content.addEventListener('submit',async event=>{
-    const form=event.target;if(!form.hasAttribute('data-sustainment'))return;event.preventDefault();
+    const form=event.target;
+    if (form.dataset.simpleStatus) {
+      event.preventDefault();
+      const unit=selectedStatusUnit(), chapter=form.dataset.simpleStatus;
+      if(unit!==editUnit())return;
+      const fields=new FormData(form), values={};
+      if(chapter==='food') values.hours=Number(fields.get('hours'));
+      else for(const type of ammunitionTypes) {
+        const row={};
+        for(const key of ['percent','maximum']) { const raw=fields.get(type+'-'+key); if(raw!==null && raw!=='') row[key]=Number(raw); }
+        if(Object.keys(row).length) values[type]=row;
+      }
+      if(await saveStatusReport(unit,{[chapter]:values},'Status gespeichert.',undefined,form))render();
+      return;
+    }
+    if(!form.hasAttribute('data-sustainment'))return;event.preventDefault();
     const unit=form.dataset.sustainment;if(unit!==editUnit())return;const fields=new FormData(form),values={};
     for(const id of supplyClassIds){const row={label:String(fields.get(id+'-label')||''),unit:String(fields.get(id+'-unit')||'')};for(const key of ['stock','used','daily'])row[key]=Number(fields.get(id+'-'+key)||0);if(row.used>row.stock){notice.textContent='Verbrauch übersteigt Bestand bei Klasse '+id;return;}values[id]=row;}
     try{if(await saveStatusReport(unit,{sustainment:values},'Nachschubklassen gespeichert.',undefined,form))render();}catch(error){notice.textContent=error.message;}

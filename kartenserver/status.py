@@ -42,6 +42,20 @@ def table_definitions(chapter, values):
 
 
 def validate_values(chapter, values, unit):
+    if chapter == 'food':
+        if not isinstance(values, dict) or set(values) != {'hours'} or type(values['hours']) is not int or not 0 <= values['hours'] <= 168 or values['hours'] % 8:
+            raise ValueError('Durchhaltefähigkeit in 8-Stunden-Schritten erfassen.')
+        return values
+    if chapter == 'ammunition':
+        if not isinstance(values, dict) or set(values) - {'GP90', 'GP11', 'Hg', 'NbK'}:
+            raise ValueError('Unbekannter Munitionstyp.')
+        for row in values.values():
+            if not isinstance(row, dict) or set(row) - {'percent', 'maximum'}:
+                raise ValueError('Ungültige Munitionsangaben.')
+            for key, value in row.items():
+                if type(value) is not int or not 0 <= value <= (100 if key == 'percent' else 1_000_000_000):
+                    raise ValueError('Ungültiger Munitionswert.')
+        return values
     if chapter == 'sustainment':
         allowed = ('I','II','III','IV','V','VI','VII','VIII')
         if not isinstance(values, dict) or set(values) - set(allowed):

@@ -6592,7 +6592,7 @@ function aggregateReport(chapter) {
 
 function companyInventory(visible) {
   return '<section class="status-chapter company-inventory">' +
-    ['people', 'equipment', 'goods'].filter(chapter => visible.includes(chapter)).map(chapter =>
+    ['people', 'equipment', 'goods'].filter(chapter => visible.includes(chapter === 'goods' ? 'equipment' : chapter)).map(chapter =>
       reportCounts(chapter, aggregateReport(chapter), false)).join('') +
       (visible.includes('vehicles') ? fleetSummary() : '') + '</section>';
 }
@@ -6649,16 +6649,15 @@ function personStatus(kp) {
       '" aria-label="' + esc(person.name + ' bearbeiten') + '">Bearbeiten</button>' : '') + '</td></tr>'
   ).join('');
   const editing = people.find(person => person.id === personEditing && person.unit === editUnit());
-  return '<h2>Personen</h2>' + personColumnPicker(kp) + personFilterControls(kp) + '<p>' + people.length + ' Personen angezeigt</p>' + (editing ? '<section class="block"><h3 class="edit-title">' +
+  return '<h3>Personalliste</h3>' + personColumnPicker(kp) + personFilterControls(kp) + '<p>' + people.length + ' Personen angezeigt</p>' + (editing ? '<section class="block"><h3 class="edit-title">' +
     esc(editing.name) + ' bearbeiten</h3>' + personForm(editing) + '</section>' : '') +
     '<div class="table-scroll" tabindex="0" aria-label="Personentabelle"><table><thead><tr>' +
     header + '<th scope="col">Aktion</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
 }
 
 const statusChapters = [
-  ['stand', 'Stand und Auftrag'], ['mbg', 'MBG'], ['people', 'Personen'],
-  ['equipment', 'Material · Schlüsselsysteme und Fz'], ['vehicles', 'Mittelübersicht Fz'], ['goods', 'Material · Schlüsselgüter'],
-  ['connections', 'Verbindungen'], ['notes', 'Bemerkungen']
+  ['stand', 'Allgemein'], ['people', 'Personal'], ['vehicles', 'Fahrzeuge'],
+  ['equipment', 'Material'], ['ammunition', 'Munition'], ['food', 'Verpflegung'], ['connections', 'Verbindungen + MBGs']
 ];
 const statusOverview = ['overview', 'Kompanievergleich'];
 
@@ -6668,8 +6667,8 @@ function statusChapterOptions(kp) {
 
 function visibleStatusChapters(kp) {
   const settings = preferences();
-  if (Array.isArray(settings.statusSections)) return settings.statusSections;
-  if (Array.isArray(settings.visibleStatusChapters)) return [...settings.visibleStatusChapters, 'vehicles'];
+  if (Array.isArray(settings.statusSections)) return [...new Set([...settings.statusSections, 'ammunition', 'food', ...(settings.statusSections.includes('goods') ? ['equipment'] : []), ...(settings.statusSections.includes('mbg') ? ['connections'] : [])])];
+  if (Array.isArray(settings.visibleStatusChapters)) return [...settings.visibleStatusChapters, 'vehicles', 'ammunition', 'food', 'equipment', 'connections'];
   return statusChapterOptions(kp).map(([key]) => key);
 }
 
@@ -6875,7 +6874,7 @@ function reportCountTable(group, values, editable) {
 
 function reportCounts(chapter, report, editable) {
   const values = report[chapter] ?? {};
-  const tables = reportGroups(chapter, report).slice().sort((a,b) => (a.title === 'Fahrzeuge' ? -1 : b.title === 'Fahrzeuge' ? 1 : 0)).map(group => reportCountTable(group, values, editable)).join('');
+  const tables = reportGroups(chapter, report).filter(group => group.title !== 'Fahrzeuge').map(group => reportCountTable(group, values, editable)).join('');
   return editable ? '<form class="form status-counts" data-report-counts="' + chapter + '">' +
     tables + '<button class="primary">Bestände speichern</button></form>' : tables;
 }
@@ -6901,6 +6900,20 @@ function reportConnections(report, editable) {
   return table + form;
 }
 
+const ammunitionTypes = ['GP90','GP11','Hg','NbK'];
+function simpleStatusForm(chapter, report, editable) {
+  const values = report[chapter] || {};
+  const number = (name,value,max) => editable ? '<input type="number" name="' + name + '" min="0" max="' + max + '" step="1" value="' + esc(value ?? '') + '">' : esc(value ?? '–');
+  let body;
+  if (chapter === 'ammunition') {
+    body = '<table><thead><tr><th>Typ</th><th>Bestand (%)</th><th>Maximum</th></tr></thead><tbody>' + ammunitionTypes.map(type => '<tr><th>' + type + '</th><td>' + number(type+'-percent',values[type]?.percent,100) + '</td><td>' + number(type+'-maximum',values[type]?.maximum,1000000000) + '</td></tr>').join('') + '</tbody></table>';
+  } else {
+    const hours = values.hours;
+    body = editable ? '<label>Durchhaltefähigkeit <output data-food-hours>' + (hours == null ? 'Nicht erfasst' : hours + ' h') + '</output><input type="range" name="hours" min="0" max="168" step="8" value="' + (hours ?? 0) + '"></label>' : '<p>Durchhaltefähigkeit: ' + (hours == null ? 'Nicht erfasst' : hours + ' h') + '</p>';
+  }
+  return editable ? '<form class="form simple-status" data-simple-status="' + chapter + '">' + body + '<button class="primary">Speichern</button></form>' : body;
+}
+
 function status(kp) {
   const visible = visibleStatusChapters(kp);
   const displayed = statusChapters.filter(([key]) => visible.includes(key));
@@ -6915,19 +6928,20 @@ function status(kp) {
     options(units, unit) + '</select></label></div>' : '';
   const chapters = {
     stand: () => '<p>Letzte Meldung · <span data-last-report>' + reportTime(report.updatedAt) + '</span> ' + staleWarning(report.updatedAt) + '</p>' +
-      reportText('stand', unit, report, editable),
-    mbg: () => reportText('mbg', unit, report, editable),
-    people: () => (kp ? '' : '<div data-person-status>' + personStatus(kp) + '</div>') + reportCounts('people', report, editable),
-    equipment: () => reportCounts('equipment', report, editable),
+      reportText('stand', unit, report, editable) + '<details><summary>Bemerkungen</summary>' + reportText('notes', unit, report, editable) + '</details>',
+    people: () => kp ? reportCounts('people', report, false) : '<div data-person-status>' + personStatus(kp) + '</div>',
+    equipment: () => reportCounts('equipment', report, editable) + '<h3>Verbrauchsmaterial</h3>' + reportCounts('goods', report, editable),
+    ammunition: () => simpleStatusForm('ammunition', report, editable),
+    food: () => simpleStatusForm('food', report, editable),
     vehicles: () => '<div data-status-vehicles>' + vehicles(kp) + '</div>',
     goods: () => reportCounts('goods', report, editable) + sustainmentForm(unit, report, editable),
     connections: () => '<div data-status-networks>' + reportConnections(report, editable) +
       '</div><section class="status-group"><h3>Kontaktwege</h3>' +
-      reportText('contacts', unit, report, editable) + '</section>',
+      reportText('contacts', unit, report, editable) + '</section><section class="status-group mbg-chapter"><h3>MBGs</h3>' + reportText('mbg', unit, report, editable) + '</section>',
     notes: () => reportText('notes', unit, report, editable)
   };
   const detail = picker + displayed.map(([key, label]) =>
-    '<section class="status-chapter">' + (key === 'people' ? '' : '<h2>' + label + '</h2>') +
+    '<section class="status-chapter">' + ('<h2>' + label + '</h2>') +
     chapters[key]() + '</section>').join('');
   return heading + (kp ? overview + companyInventory(visible) + '<details class="block" data-company-details' +
     (companyStatusOpen || !overview ? ' open' : '') + '><summary>Zugdetails</summary>' +
@@ -7028,6 +7042,7 @@ function vehicleForm(vehicle) {
           (person === selected ? ' selected' : '') + '>' + esc(person.rank + ' ' + person.name) + '</option>').join('') +
         '</select></label>';
     }
+    if (key === 'type') return '<label>Fahrzeugtyp<input name="type" list="vehicle-types" value="' + value + '"><datalist id="vehicle-types">' + ['Eagle III','Eagle V','G-Klasse','Duro','Anhänger','Piranha','LKW','Jumpy','PW'].map(type => '<option value="' + esc(type) + '"></option>').join('') + '</datalist></label>';
     if (key === 'comment') {
       return '<label class="vehicle-comment">' + label +
         '<textarea name="comment" rows="3" maxlength="500">' + value + '</textarea></label>';
@@ -7063,7 +7078,7 @@ function vehicles(kp) {
   return (kp || observerMode() ? '' : '<div class="inline form"><button type="button" class="secondary" data-add-vehicle title="Fahrzeug hinzufügen" aria-label="Fahrzeug hinzufügen">＋</button><button type="button" class="secondary" data-add-command-vehicle title="ZFhr-Fahrzeug hinzufügen" aria-label="ZFhr-Fahrzeug hinzufügen">＋ ★</button></div>') +
     '<div class="vehicle-cards">' + visible.map(vehicle => '<button type="button" class="vehicle-card" data-open-vehicle="' + esc(vehicle.id) + '" aria-label="Details zu ' + esc(vehicle.inventory) + '">' +
       (kp ? unitMark(vehicle.unit) : '') + vehicleSvg(vehicle) + '<strong>' + esc(vehicle.inventory) + '</strong><span>' + esc(vehicle.type) + '</span><span class="vehicle-state" data-state="' + esc(vehicle.state) + '">' + esc(vehicle.state || 'Verfügbar') + '</span>' +
-      vehicleCardLevel('Tank',vehicle.tank) + vehicleCardLevel('Munition',vehicle.ammunition) + '</button>').join('') + '</div><dialog id="vehicle-dialog" aria-labelledby="vehicle-title"></dialog>';
+      (kp ? vehicleCardLevel('Tank',vehicle.tank) + vehicleCardLevel('Munition',vehicle.ammunition) : '') + '</button>').join('') + '</div><dialog id="vehicle-dialog" aria-labelledby="vehicle-title"></dialog>';
 }
 
 function taskCreator(task) {
@@ -11551,6 +11566,9 @@ content.addEventListener('submit', async event => {
     }
     const chapter = form.dataset.reportText || form.dataset.reportCounts;
     const values = {};
+    if (form.dataset.reportCounts === 'equipment') {
+      for (const [key,value] of Object.entries(statusReport(unit).equipment || {})) if (key.startsWith('Fahrzeuge:')) values[key] = value;
+    }
     if (form.dataset.reportText) {
       if (!['stand', 'mbg', 'contacts', 'notes'].includes(chapter)) return;
       for (const [key, , type] of reportTextFields(chapter, unit)) {
