@@ -3826,8 +3826,8 @@ function openMapGallery(editing = false) {
 
 function selectMapSymbol(button) {
   const dialog = button.closest('dialog');
-  const symbol = button.dataset.mapPick;
   const kind = button.dataset.mapPickKind;
+  const symbol = button.dataset.mapPick || {room:'svg:point',access:'svg:line',area:'svg:area'}[kind];
   const entry = mapSymbols[symbol];
   if (!Object.hasOwn(mapKinds, kind) || (symbol && !validMapSymbol(kind, symbol))) return;
   if (dialog.dataset.editing) {
@@ -3846,8 +3846,8 @@ function selectMapSymbol(button) {
     const layer = activeMapLayer();
     if (!layer) return;
     dialog.close();
-    const values={...entry?.defaults};
-    if (layer.startsWith('usr:') && entry?.fields.includes('lineColor')) values.lineColor=mapLayerColor(layer);
+    const values=mapValuesWithDefaultStyle(kind,entry);
+    if (layer.startsWith('usr:') && entry?.fields.includes('lineColor') && !mapHasCustomStyle(kind)) values.lineColor=mapLayerColor(layer);
     beginMapEdit({title:'', kind, layer, symbol, values, points:[]});
     content.querySelector('#geo-map').focus({preventScroll:true});
   }
@@ -4195,6 +4195,107 @@ async function addSwisstopoLayers(form) {
   }
 }
 
+
+const mapStyleFields={
+  room:['lineColor','lineWidth','fillColor','areaOpacity','size'],
+  access:['lineColor','lineWidth','lineStyle'],
+  area:['lineColor','lineWidth','lineStyle','fillColor','areaOpacity']
+};
+const mapStyleDefaults={
+  room:{lineColor:'#2563eb',lineWidth:'3',fillColor:'#93c5fd',areaOpacity:'0.4',size:'72'},
+  access:{lineColor:'#2563eb',lineWidth:'3',lineStyle:'solid'},
+  area:{lineColor:'#2563eb',lineWidth:'3',lineStyle:'solid',fillColor:'#93c5fd',areaOpacity:'0.2'}
+};
+function mapDefaultStyle(kind) {
+  return {...mapStyleDefaults[kind],...(data.preferences?.[accountKey()]?.mapStyles?.[kind] || {})};
+}
+function mapHasCustomStyle(kind) {
+  return Boolean(data.preferences?.[accountKey()]?.mapStyles?.[kind]);
+}
+function mapValuesWithDefaultStyle(kind,entry) {
+  const style=mapDefaultStyle(kind),result={...entry?.defaults};
+  for(const key of mapStyleFields[kind]||[])if(entry?.fields.includes(key))result[key]=style[key];
+  return result;
+}
+function mapFieldValueValid(key,value) {
+  const field=mapSymbolFields[key];
+  if(!field || typeof value!=='string' || value.length>(field.maxLength||160))return false;
+  if(field.options && !field.options.some(([id])=>id===value))return false;
+  if(field.pattern && !(new RegExp('^(?:'+field.pattern+')$')).test(value))return false;
+  if(field.type==='number' && (!Number.isInteger(Number(value)) || Number(value)<field.min || Number(value)>field.max ||
+    (Number(value)-field.min)%(field.step||1)!==0))return false;
+  return true;
+}
+function mapFieldHtml(key,value,withSlot=true) {
+  const field=mapSymbolFields[key],name='symbol-'+key;
+  if(!field)return '';
+  const input=field.options ? '<select name="'+name+'">'+field.options.map(([id,label])=>
+    '<option value="'+esc(id)+'"'+(String(value)===id?' selected':'')+'>'+esc(label)+'</option>').join('')+'</select>' :
+    '<input name="'+name+'" value="'+esc(value??'')+'"'+(field.type?' type="'+esc(field.type)+'"':'')+
+    (field.pattern?' pattern="'+esc(field.pattern)+'"':'')+(field.maxLength?' maxlength="'+field.maxLength+'"':'')+
+    (field.min!==undefined?' min="'+field.min+'" max="'+field.max+'" step="'+field.step+'"':'')+'>';
+  return '<label'+(withSlot&&field.slot?' data-signature-field="'+esc(field.slot)+'"':'')+'>'+esc(field.label)+input+'</label>';
+}
+function renderDefaultStyleFields(form) {
+  const kind=form.elements.kind.value,values=mapDefaultStyle(kind);
+  form.querySelector('[data-map-default-fields]').innerHTML=(mapStyleFields[kind]||[])
+    .map(key=>mapFieldHtml(key,values[key],false)).join('');
+}
+function storeMapStyle(kind,values) {
+  if(!mapStyleFields[kind]?.every(key=>mapFieldValueValid(key,values[key])))throw new Error('Ungültige Stilwerte.');
+  data.preferences??={};
+  const account=data.preferences[accountKey()]??={};
+  account.mapStyles??={};
+  account.mapStyles[kind]=Object.fromEntries(mapStyleFields[kind].map(key=>[key,values[key]]));
+  save('Standardstil gespeichert.',undefined,false);
+}
+function saveMapDefaultForm(form) {
+  const kind=form.elements.kind.value;
+  const values=Object.fromEntries((mapStyleFields[kind]||[]).map(key=>[key,form.elements['symbol-'+key]?.value||'']));
+  try{storeMapStyle(kind,values);form.closest('dialog').close();}
+  catch(error){notice.textContent=error.message;}
+}
+function duplicateMapRecord(source) {
+  if(!adminMap || mapBusy || !source || !writableMapLayers().includes(mapObjectLayer(source)))return;
+  const kind=source.kind,properties=source.feature?.properties||{};
+  if(properties.importedLayer)return;
+  const resolved=signatureLibrary.normalise(properties.symbol,properties.symbolValues,kind);
+  const symbol=resolved.symbol||{room:'svg:point',access:'svg:line',area:'svg:area'}[kind];
+  const shifted=editableMapPoints(source).map(point=>{
+    const pixel=adminMap.project(point),latLng=adminMap.unproject([pixel.x+24,pixel.y+24]);
+    return [latLng.lat,latLng.lng];
+  });
+  beginMapEdit({title:source.title?source.title+' (Kopie)':'Kopie',kind,layer:mapObjectLayer(source),
+    audience:source.audience,symbol,values:{...mapSymbols[symbol]?.defaults,...resolved.values},points:shifted});
+  content.querySelector('[data-map-instruction]').textContent='Kopie versetzt. Position und Angaben anpassen und speichern.';
+}
+function printMapToPdf(form) {
+  if(!adminMap || geometryEdit)return;
+  const options=new FormData(form),paper=options.get('paper')==='A3'?'A3':'A4';
+  const orientation=options.get('orientation')==='portrait'?'portrait':'landscape';
+  const title=String(options.get('title')||'Lagekarte').slice(0,100);
+  const header=content.querySelector('[data-map-print-header]');
+  header.querySelector('[data-map-print-title]').textContent=title;
+  header.querySelector('[data-map-print-meta]').textContent=options.has('date')?new Date().toLocaleString('de-CH'):'';
+  header.querySelector('[data-map-print-legend]').textContent=options.has('legend')?
+    'Sichtbare Layer: '+[...mapLayers(),...customMapLayers().map(layer=>layer.id)]
+      .filter(layer=>layerIsVisible(layer)).map(mapLayerLabel).join(' · '):'';
+  header.hidden=false;
+  const css=document.createElement('style');css.dataset.mapPdfPage='';
+  css.textContent='@page{size:'+paper+' '+orientation+';margin:10mm}';
+  document.head.append(css);document.body.classList.add('map-pdf-export');
+  form.closest('dialog').close();
+  const center=adminMap.getCenter(),zoom=adminMap.getZoom();
+  const cleanup=()=>{
+    document.body.classList.remove('map-pdf-export');header.hidden=true;css.remove();
+    if(adminMap){adminMap.invalidateSize({pan:false});adminMap.setView(center,zoom,{animate:false});}
+  };
+  window.addEventListener('afterprint',cleanup,{once:true});
+  adminMap.invalidateSize({pan:false});
+  adminMap.setView(center,zoom,{animate:false});
+  window.print();
+}
+
 function mapPage() {
   const writable = writableMapLayers();
   const active = activeMapLayer();
@@ -4278,20 +4379,22 @@ function mapPage() {
     '<div data-map-records>' + mapRecordList() + '</div>';
 }
 
-function leafletGeometry(type, points, style, symbol, values, controlPoints, recordId) {
+function leafletGeometry(type, points, style, symbol, values, controlPoints, recordId,editable=false) {
   const kind = type === 'Point' ? 'room' : type === 'Polygon' ? 'area' : 'access';
   const resolved = signatureLibrary.normalise(symbol,values,kind);
   const entry = mapSymbols[resolved.symbol];
   values = resolved.values;
   if (entry?.renderer === 'chapter3-svg') {
     const controls=controlPoints?.length ? controlPoints.map(([lng,lat])=>[lat,lng]) : points;
-    return tacticalSignatures.layer(L,adminMap,entry,controls,values,tacticalBoundaryContext.filter(item=>item.id!==recordId).map(item=>item.points));
+    return tacticalSignatures.layer(L,adminMap,entry,controls,values,tacticalBoundaryContext.filter(item=>item.id!==recordId).map(item=>item.points),editable);
   }
   if (entry?.renderer?.startsWith('tactical-')) {
     const settings = {...entry.defaults,...values};
     const customStyle = {...style,color:settings.lineColor,weight:Number(settings.lineWidth || 3),
       dashArray:settings.lineStyle === 'dashed' ? '10 7' : settings.lineStyle === 'dotted' ? '2 7' : null,
-      fillOpacity:Number(settings.areaOpacity || 0),interactive:false};
+      fillColor:settings.fillColor || settings.lineColor,fillOpacity:Number(settings.areaOpacity ?? 0),interactive:editable,bubblingMouseEvents:false};
+    if (type === 'Point') return L.circleMarker(points[0],{...customStyle,
+      radius:Math.max(4,Math.min(16,Number(settings.size||72)/10)),fillOpacity:Number(settings.areaOpacity ?? .4)});
     if (type === 'Polygon') return L.polygon(points,customStyle);
     const line = L.polyline(points,customStyle);
     if (entry.renderer !== 'tactical-arrow' || points.length < 2) return line;
@@ -4308,11 +4411,11 @@ function leafletGeometry(type, points, style, symbol, values, controlPoints, rec
   if (type === 'Point' && entry?.renderer === 'formation-svg') {
     const rendered = signatureLibrary.render(entry,values);
     const icon = L.divIcon({className:'signature-map-icon',html:rendered.svg,iconSize:[rendered.size.width,rendered.size.height],iconAnchor:[rendered.anchor.x,rendered.anchor.y]});
-    return L.marker(points[0],{icon,interactive:false});
+    return L.marker(points[0],{icon,interactive:editable,bubblingMouseEvents:false});
   }
-  if (type === 'Point') return L.circleMarker(points[0], {...style,radius:7});
-  if (type === 'LineString') return L.polyline(points,style);
-  return L.polygon(points,style);
+  if (type === 'Point') return L.circleMarker(points[0], {...style,radius:7,interactive:editable,bubblingMouseEvents:false});
+  if (type === 'LineString') return L.polyline(points,{...style,interactive:editable,bubblingMouseEvents:false});
+  return L.polygon(points,{...style,interactive:editable,bubblingMouseEvents:false});
 }
 
 function objectPoints(geometry) {
@@ -4357,19 +4460,20 @@ function refreshMap() {
     .map(({object})=>{const points=editableMapPoints(object);return {id:object.id,points:object.kind==='area'?[...points,points[0]]:points};});
   if (layerIsVisible('GRID')) entries.unshift({object:mapReference, layer:'GRID'});
   const drawn = new Set();
-  for (const {object, layer} of entries) {
+  for (const {object, layer, editable=false} of entries) {
     if (drawn.has(object) || (geometryEdit?.id && object.id === geometryEdit.id)) continue;
     drawn.add(object);
     const geometry = object.feature.geometry;
     const style = {color:mapLayerColor(layer), weight:3, fillOpacity:.22};
     const shape = leafletGeometry(geometry.type, objectPoints(geometry), style,
-      object.feature.properties?.symbol, object.feature.properties?.symbolValues,object.feature.properties?.controlPoints,object.id);
+      object.feature.properties?.symbol, object.feature.properties?.symbolValues,object.feature.properties?.controlPoints,object.id,editable);
     if (!object.feature.properties?.importedLayer && writableMapLayers().includes(mapObjectLayer(object))) {
       const selectable = layer => {
         if (layer.eachLayer) { layer.eachLayer(selectable); return; }
-        layer.options.interactive = true;
-        layer.options.bubblingMouseEvents = false;
-        layer.on('click', () => { if (!geometryEdit) startMapModify(object.id); });
+        layer.on('click', event => {
+          if(event.originalEvent)L.DomEvent.stopPropagation(event.originalEvent);
+          if(!geometryEdit)startMapModify(object.id);
+        });
       };
       selectable(shape);
     }
@@ -4933,9 +5037,12 @@ function saveMapDraft(read) {
     return;
   }
   const {id,kind,layer,audience,symbol}=edit;
-  const values = Object.fromEntries((entry?.fields || []).map(key => [key, read('symbol-' + key)])
-    .filter(([key, value]) => value || mapSymbolFields[key]?.options?.some(([id])=>id==='')));
+  const values = Object.fromEntries((entry?.fields || []).filter(key=>!['Atext','Btext','Ctext'].includes(key))
+    .map(key=>[key,read('symbol-'+key)]).filter(([key,value])=>value||mapSymbolFields[key]?.options?.some(([id])=>id==='')));
   const title = read('title');
+  if(symbol==='svg:tactical:phase')values.designation=title || 'PhL';
+  const invalid=Object.entries(values).find(([key,value])=>!mapFieldValueValid(key,value));
+  if(invalid){notice.textContent='Ungültige Eingabe: '+(mapSymbolFields[invalid[0]]?.label||invalid[0]);return;}
   const shapePoints=entry?.renderer==='chapter3-svg'?tacticalSignatures.geometry(entry,edit.points,values):edit.points;
   if (kind==='area' && new Set(shapePoints.map(point=>point.join(','))).size<3) {
     notice.textContent='Die gewählten Punkte ergeben keine Fläche. Bitte die Stützpunkte verschieben.';return;
@@ -5196,7 +5303,10 @@ content.addEventListener('input', event => {
   }
   if (geometryEdit && field.form?.hasAttribute('data-map-operation')) {
     const name = field.name;
-    if (name === 'title') geometryEdit.title = field.value.trim();
+    if (name === 'title') {
+      geometryEdit.title = field.value.trim();
+      if(geometryEdit.symbol==='svg:tactical:phase')geometryEdit.values.designation=field.value.trim() || 'PhL';
+    }
     if (name.startsWith('symbol-')) geometryEdit.values[name.slice(7)] = field.value.trim();
     if (name.startsWith('symbol-')) syncTacticalEdit(name.slice(7));
     updateSignaturePreview();
