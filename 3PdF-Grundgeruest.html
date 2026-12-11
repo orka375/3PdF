@@ -248,7 +248,12 @@ html[data-server]:not([data-user-switching]) .views{display:none}.session-bar{wi
  .company-status-picker{display:flex;flex-wrap:wrap;gap:.5rem;margin:1rem 0;padding:.75rem;border:1px solid #aaa;border-radius:.5rem}.company-status-picker button[aria-pressed=true]{background:#344b36;color:white;font-weight:bold}.status-chapter details>summary{cursor:pointer;padding:.6rem 0;font-weight:600}
 
 .map-edit-dialog{position:fixed;top:4.5rem;right:.65rem;left:auto;margin:0;max-height:calc(100vh - 5rem);overflow:auto;z-index:1100;width:min(43rem,calc(100vw - 1.3rem));padding:.85rem;border:1px solid #819894;border-radius:.7rem;background:#fff;box-shadow:0 10px 28px #132a2859;color:var(--ink)}
-.map-edit-dialog[open]{display:block}.map-edit-dialog .map-operation{background:transparent;margin:0;padding:0}
+.map-edit-dialog[open]{display:block}
+.map-edit-dialog.is-minimized{width:min(18rem,calc(100vw - 1.3rem));max-height:6rem}
+.map-edit-dialog.is-minimized .map-operation{display:none}
+.map-edit-dialog.is-minimized .map-gallery-header h3{font-size:.9rem}
+.map-edit-dialog.is-minimized .map-gallery-header{margin:0;border:0;top:0}
+.map-edit-dialog.is-minimized [data-map-cancel]{display:none}.map-edit-dialog .map-operation{background:transparent;margin:0;padding:0}
 .map-edit-dialog .map-gallery-header{position:sticky;top:-.85rem;z-index:1;background:white;padding:.5rem 0;border-bottom:1px solid var(--line)}
 .map-edit-dialog .map-row-actions{margin-top:.7rem}.map-edit-dialog .map-row-actions button{font-size:.88rem}
 .map-draft-fields{display:block}.map-draft-fields .map-object-name{display:grid;margin-bottom:.7rem}
@@ -4362,7 +4367,8 @@ function mapPage() {
     customLayerForm() + target + gallery +
     '<dialog class="map-edit-dialog" data-map-edit-dialog aria-labelledby="map-edit-title">' +
     '<div class="map-gallery-header"><h3 id="map-edit-title" data-map-edit-title>Signatur bearbeiten</h3>' +
-    '<button type="button" class="secondary" data-map-cancel>Schliessen</button></div>' +
+    '<div class="map-row-actions"><button type="button" class="secondary" data-map-editor-minimize>Auf Karte zeichnen</button>' +
+    '<button type="button" class="secondary" data-map-cancel>Schliessen</button></div></div>' +
     '<form class="map-operation" data-map-operation hidden>' +
     '<p><strong data-map-draft-symbol></strong> · <span data-map-draft-layer></span></p>' +
     '<p data-map-instruction role="status"></p><div class="map-draft-fields" data-map-draft-fields></div>' +
@@ -4478,7 +4484,7 @@ function refreshMap() {
       selectable(shape);
     }
     if (!mapOverlay.has(layer)) mapOverlay.set(layer, L.layerGroup().addTo(adminMap));
-    labelMapShape(shape, object.title).addTo(mapOverlay.get(layer));
+    labelMapShape(shape, object.feature.properties?.symbol==='svg:tactical:phase'?'':object.title).addTo(mapOverlay.get(layer));
   }
 }
 
@@ -4672,7 +4678,7 @@ function refreshDraft(handles) {
     const shape = leafletGeometry(previewType, edit.points, {
       color:mapLayerColor(edit.layer), dashArray:'5 4', fillOpacity:.25
     }, edit.symbol, edit.values,edit.points.map(([lat,lng])=>[lng,lat]),edit.id);
-    if (edit.title) labelMapShape(shape, edit.title);
+    if (edit.title && edit.symbol!=='svg:tactical:phase') labelMapShape(shape, edit.title);
     shape.addTo(mapDraft);
   }
   if (!handles) return;
@@ -4769,7 +4775,9 @@ function beginMapEdit(record) {
   geometryEdit=record;
   const panel=content.querySelector('[data-map-operation]');
   panel.hidden=false;
-  const popup=panel.closest('dialog');if(popup&&!popup.open)popup.show();
+  const popup=panel.closest('dialog');
+  if(popup){popup.classList.remove('is-minimized');if(!popup.open)popup.show();}
+  const minimize=popup?.querySelector('[data-map-editor-minimize]');if(minimize)minimize.textContent='Auf Karte zeichnen';
   content.querySelector('[data-map-new]').disabled = true;
   content.querySelector('[data-map-import]').disabled = true;
   content.querySelector('[data-map-active-layer]').disabled = true;
@@ -4799,7 +4807,8 @@ function cancelMapOperation() {
   mapDraft.clearLayers();
   mapHandles.clearLayers();
   content.querySelector('[data-map-operation]').hidden=true;
-  const popup=content.querySelector('[data-map-edit-dialog]');if(popup?.open)popup.close();
+  const popup=content.querySelector('[data-map-edit-dialog]');
+  if(popup){popup.classList.remove('is-minimized');if(popup.open)popup.close();}
   content.querySelector('[data-map-new]').disabled = false;
   content.querySelector('[data-map-import]').disabled = false;
   content.querySelector('[data-map-active-layer]').disabled = false;
@@ -5476,6 +5485,10 @@ content.addEventListener('click', async event => {
     openMapGallery();
   } else if (button.hasAttribute('data-map-import')) {
     openMapImport();
+  } else if (button.hasAttribute('data-map-editor-minimize')) {
+    const popup=button.closest('dialog');
+    popup.classList.toggle('is-minimized');
+    button.textContent=popup.classList.contains('is-minimized')?'Bearbeitung öffnen':'Auf Karte zeichnen';
   } else if (button.hasAttribute('data-map-default-open')) {
     if(geometryEdit)return;
     const dialog=content.querySelector('[data-map-default-dialog]');
