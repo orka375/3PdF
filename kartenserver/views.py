@@ -26,6 +26,15 @@ def dev_views_enabled(request):
 
 def app_response(*, server=False, workspace=None, switching=False):
     source = APP_HTML.read_text(encoding="utf-8")
+    # Bundle the local workspace controls into the served document so a
+    # missing/stale asset route cannot prevent the entire workspace loading.
+    assets = settings.BASE_DIR / 'assets'
+    workspace_css = (assets / 'workspace-ui.css').read_text(encoding='utf-8')
+    workspace_js = (assets / 'workspace-ui.js').read_text(encoding='utf-8')
+    source = source.replace('<link rel="stylesheet" href="assets/workspace-ui.css">',
+                            '<style>' + workspace_css + '</style>', 1)
+    source = source.replace('<script src="assets/workspace-ui.js"></script>',
+                            '<script>' + workspace_js + '</script>', 1)
     source = source.replace('src="assets/', 'src="/assets/')
     source = source.replace('href="assets/', 'href="/assets/')
     attributes = (' data-server' if server else '')
