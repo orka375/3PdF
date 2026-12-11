@@ -206,3 +206,47 @@ test('regulation-specific tactical line defaults remain black until explicitly o
   run("data.preferences[accountKey()]={mapStyles:{access:{lineColor:'#123456',lineWidth:'4',lineStyle:'dashed'}}};");
   assert.equal(run("mapValuesWithDefaultStyle('access',mapSymbols['svg:tactical:phase']).lineColor"), '#123456');
 });
+
+
+test('PDF print layout supports A4/A3 portrait and landscape without clipping', () => {
+  const {context,run}=setup();
+  const crop={x:10,y:15,width:420,height:280,mapWidth:1000,mapHeight:600};
+  for(const paper of ['A4','A3'])for(const orientation of ['portrait','landscape']){
+    const layout=run("mapPrintPageGeometry('"+paper+"','"+orientation+"',true,"+JSON.stringify(crop)+")");
+    assert.ok(layout.scale>0);
+    assert.ok(layout.left>=0 && layout.top>=0);
+    const printableWidth=layout.mapWidth*96/25.4;
+    const printableHeight=layout.mapHeight*96/25.4;
+    assert.ok(layout.left+crop.width*layout.scale<=printableWidth+0.001);
+    assert.ok(layout.top+crop.height*layout.scale<=printableHeight+0.001);
+    assert.equal(layout.width>layout.height,orientation==='landscape');
+    assert.equal(layout.width===420||layout.height===420,paper==='A3');
+  }
+  assert.match(html,/data-map-print-select-info/);
+  assert.match(html,/data-map-preview-frame/);
+  assert.match(html,/data-map-pdf-print/);
+});
+
+test('print cropping uses only the chosen map rectangle', () => {
+  const {context,run}=setup();
+  context.printTestMap={
+    getSize:()=>({x:1000,y:600}),
+    latLngToContainerPoint:point=>({x:point.lng,y:point.lat})
+  };
+  run("adminMap=printTestMap;mapPrintBounds={getNorthWest:()=>({lng:100,lat:80}),getSouthEast:()=>({lng:630,lat:440})};");
+  const crop=run("mapPrintCrop()");
+  assert.equal(crop.x,100);
+  assert.equal(crop.y,80);
+  assert.equal(crop.width,530);
+  assert.equal(crop.height,360);
+  run("mapPrintBounds=null");
+  assert.equal(run("mapPrintCrop().width"),1000);
+});
+
+test('PDF preview is isolated from the old blank-page print CSS', () => {
+  const {run}=setup();
+  assert.equal(run("typeof mapPrintFrameDocument"),'function');
+  assert.equal(run("typeof printMapToPdf"),'function');
+  assert.match(html,/Druckansicht wird vorbereitet/);
+  assert.match(html,/zwei gegenüberliegende Ecken auf der Karte anklicken/);
+});
