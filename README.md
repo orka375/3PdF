@@ -74,6 +74,8 @@ Die öffentliche swisstopo-Karte und die Leaflet-Bibliothek werden im Browser ge
 
 **Start per Doppelklick:** `3PdF-Start.exe` im Projektordner starten. Die EXE startet PostgreSQL und Django und öffnet die Symbolanmeldung im Standardbrowser. Das Startfenster zeigt das Serverprotokoll und bietet Schaltflächen für DEV und Gast. Beim Schliessen beendet es den selbst gestarteten Django-Prozess. Ein bereits laufender Server wird weiterverwendet und beim Schliessen nicht beendet. PostgreSQL bleibt im Hintergrund verfügbar; zum Beenden `python scripts/local_dev.py stop` verwenden.
 
+Beim lokalen Serverstart werden ausstehende Django-Migrationen automatisch angewendet. Falls eine Migration fehlschlägt, startet der HTTP-Server nicht; die Fehlermeldung steht im Startprotokoll. Nach Änderungen am Launcher-Quelltext die EXE mit `powershell -ExecutionPolicy Bypass -File scripts/build_launcher.ps1` neu erstellen.
+
 Die EXE verwendet die vorhandene Python-Umgebung und die Dateien dieses Projektordners. Sie muss deshalb neben `3PdF-Grundgeruest.html` liegen. Auf diesem PC sind die Voraussetzungen bereits eingerichtet. Die EXE lässt sich mit `powershell -ExecutionPolicy Bypass -File scripts/build_launcher.ps1` aus dem mitgelieferten C#-Quelltext neu erstellen.
 
 - **DEV:** `http://127.0.0.1:8000/dev/` zeigt echte Daten aus der lokalen Datenbank. Oben können alle aktiven Benutzer mit einer zugewiesenen Rolle direkt und ohne Passwort gewechselt werden. Die bisherigen Rollenrechte gelten weiterhin.
