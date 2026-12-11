@@ -3680,6 +3680,11 @@ let geometryEdit;
 let mapBusy = false;
 let mapLoadStatus = '';
 let mapLoadGeneration = 0;
+let mapPrintBounds = null;
+let mapPrintPreviousBounds = null;
+let mapPrintFirstCorner = null;
+let mapPrintSelecting = false;
+let mapPrintOutline = null;
 const visibleLayerPreferences = new Map();
 const drawingLayerPreferences = new Map();
 const serverMode = document.documentElement.hasAttribute('data-server');
@@ -4278,31 +4283,228 @@ function duplicateMapRecord(source) {
     audience:source.audience,symbol,values:{...mapSymbols[symbol]?.defaults,...resolved.values},points:shifted});
   content.querySelector('[data-map-instruction]').textContent='Kopie versetzt. Position und Angaben anpassen und speichern.';
 }
-function printMapToPdf(form) {
-  if(!adminMap || geometryEdit)return;
-  const options=new FormData(form),paper=options.get('paper')==='A3'?'A3':'A4';
-  const orientation=options.get('orientation')==='portrait'?'portrait':'landscape';
-  const title=String(options.get('title')||'Lagekarte').slice(0,100);
-  const header=content.querySelector('[data-map-print-header]');
-  header.querySelector('[data-map-print-title]').textContent=title;
-  header.querySelector('[data-map-print-meta]').textContent=options.has('date')?new Date().toLocaleString('de-CH'):'';
-  header.querySelector('[data-map-print-legend]').textContent=options.has('legend')?
-    'Sichtbare Layer: '+[...mapLayers(),...customMapLayers().map(layer=>layer.id)]
-      .filter(layer=>layerIsVisible(layer)).map(mapLayerLabel).join(' · '):'';
-  header.hidden=false;
-  const css=document.createElement('style');css.dataset.mapPdfPage='';
-  css.textContent='@page{size:'+paper+' '+orientation+';margin:10mm}';
-  document.head.append(css);document.body.classList.add('map-pdf-export');
-  form.closest('dialog').close();
-  const center=adminMap.getCenter(),zoom=adminMap.getZoom();
-  const cleanup=()=>{
-    document.body.classList.remove('map-pdf-export');header.hidden=true;css.remove();
-    if(adminMap){adminMap.invalidateSize({pan:false});adminMap.setView(center,zoom,{animate:false});}
+
+function mapPrintSelectionNotice(text) {
+  const panel=content.querySelector('[data-map-print-select-info]');
+  if(!panel)return;
+  panel.hidden=!mapPrintSelecting;
+  panel.querySelector('[data-map-print-select-message]').textContent=text || '';
+}
+function mapPrintDrawSelection(bounds) {
+  if(!adminMap)return;
+  if(mapPrintOutline){adminMap.removeLayer(mapPrintOutline);mapPrintOutline=null;}
+  if(bounds?.isValid())mapPrintOutline=L.rectangle(bounds,{
+    color:'#007acc',weight:3,dashArray:'9 5',fillColor:'#007acc',fillOpacity:.08,
+    interactive:false
+  }).addTo(adminMap);
+}
+function beginMapPrintSelection() {
+  if(!adminMap||geometryEdit||mapBusy)return;
+  const dialog=content.querySelector('[data-map-pdf-dialog]');
+  mapPrintPreviousBounds=mapPrintBounds;
+  mapPrintBounds=null;
+  mapPrintFirstCorner=null;
+  mapPrintSelecting=true;
+  mapPrintDrawSelection(null);
+  if(dialog?.open)dialog.close();
+  adminMap.getContainer().classList.add('map-selecting-print-area');
+  mapPrintSelectionNotice('Erste Ecke anklicken, danach die gegenüberliegende Ecke.');
+  adminMap.getContainer().focus({preventScroll:true});
+}
+function cancelMapPrintSelection() {
+  if(!adminMap)return;
+  mapPrintSelecting=false;
+  mapPrintFirstCorner=null;
+  mapPrintBounds=mapPrintPreviousBounds;
+  mapPrintPreviousBounds=null;
+  adminMap.getContainer().classList.remove('map-selecting-print-area');
+  mapPrintDrawSelection(mapPrintBounds);
+  mapPrintSelectionNotice('');
+}
+function mapPrintSelectPoint(latlng) {
+  if(!mapPrintSelecting||!adminMap)return false;
+  if(!mapPrintFirstCorner){
+    mapPrintFirstCorner=latlng;
+    mapPrintSelectionNotice('Zweite Ecke anklicken. Die blaue Fläche zeigt den Druckbereich.');
+    return true;
+  }
+  const bounds=L.latLngBounds(mapPrintFirstCorner,latlng);
+  const a=adminMap.latLngToContainerPoint(bounds.getNorthWest());
+  const b=adminMap.latLngToContainerPoint(bounds.getSouthEast());
+  if(Math.abs(b.x-a.x)<15||Math.abs(b.y-a.y)<15){
+    mapPrintSelectionNotice('Bereich zu klein. Wähle eine weiter entfernte zweite Ecke.');
+    return true;
+  }
+  mapPrintBounds=bounds;
+  mapPrintSelecting=false;
+  mapPrintFirstCorner=null;
+  mapPrintPreviousBounds=null;
+  adminMap.getContainer().classList.remove('map-selecting-print-area');
+  mapPrintDrawSelection(mapPrintBounds);
+  mapPrintSelectionNotice('');
+  adminMap.fitBounds(mapPrintBounds,{padding:[30,30],maxZoom:18,animate:false});
+  const dialog=content.querySelector('[data-map-pdf-dialog]');
+  const label=dialog?.querySelector('[data-map-pdf-area]');
+  if(label)label.textContent='Ausgewählter Kartenausschnitt';
+  if(dialog&&!dialog.open)dialog.showModal();
+  return true;
+}
+function mapPrintResetArea() {
+  if(mapPrintSelecting)cancelMapPrintSelection();
+  mapPrintBounds=null;
+  mapPrintPreviousBounds=null;
+  mapPrintDrawSelection(null);
+  const label=content.querySelector('[data-map-pdf-area]');
+  if(label)label.textContent='Aktuelle Kartenansicht';
+}
+function mapPrintCrop() {
+  if(!adminMap)throw new Error('Die Karte ist nicht geladen.');
+  const size=adminMap.getSize();
+  if(!mapPrintBounds)return {x:0,y:0,width:size.x,height:size.y,mapWidth:size.x,mapHeight:size.y};
+  const northWest=adminMap.latLngToContainerPoint(mapPrintBounds.getNorthWest());
+  const southEast=adminMap.latLngToContainerPoint(mapPrintBounds.getSouthEast());
+  const x=Math.max(0,Math.min(size.x,Math.floor(Math.min(northWest.x,southEast.x))));
+  const y=Math.max(0,Math.min(size.y,Math.floor(Math.min(northWest.y,southEast.y))));
+  const right=Math.min(size.x,Math.max(0,Math.ceil(Math.max(northWest.x,southEast.x))));
+  const bottom=Math.min(size.y,Math.max(0,Math.ceil(Math.max(northWest.y,southEast.y))));
+  if(right-x<20||bottom-y<20)throw new Error('Der Druckbereich liegt ausserhalb der sichtbaren Karte.');
+  return {x,y,width:right-x,height:bottom-y,mapWidth:size.x,mapHeight:size.y};
+}
+function mapPrintPageGeometry(paper,orientation,hasLegend,crop) {
+  const a3=paper==='A3';
+  const landscape=orientation!=='portrait';
+  const long=a3?420:297,short=a3?297:210;
+  const width=landscape?long:short,height=landscape?short:long;
+  const paperMargin=9,mapWidth=width-2*paperMargin;
+  const mapHeight=height-2*paperMargin-18-(hasLegend?10:0);
+  const pxPerMm=96/25.4;
+  const availableWidth=mapWidth*pxPerMm,availableHeight=mapHeight*pxPerMm;
+  const scale=Math.min(availableWidth/crop.width,availableHeight/crop.height);
+  return {width,height,mapWidth,mapHeight,scale,
+    left:(availableWidth-crop.width*scale)/2,
+    top:(availableHeight-crop.height*scale)/2};
+}
+async function mapPrintWaitForTiles() {
+  if(!adminMap)return;
+  const waiting=[];
+  adminMap.eachLayer(layer=>{
+    if(typeof layer.isLoading!=='function'||!layer.isLoading())return;
+    waiting.push(new Promise(resolve=>{
+      const finish=()=>{layer.off('load',finish);resolve();};
+      layer.once('load',finish);
+      window.setTimeout(finish,6500);
+    }));
+  });
+  if(waiting.length)await Promise.all(waiting);
+}
+function mapPrintFrameDocument(frame,crop,page,details) {
+  const doc=frame.contentDocument;
+  doc.open();
+  doc.write('<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Lagekarte</title></head><body></body></html>');
+  doc.close();
+  const css=doc.createElement('style');
+  css.textContent=
+    '@page{size:'+page.width+'mm '+page.height+'mm;margin:0}' +
+    '*,*::before,*::after{box-sizing:border-box}' +
+    'html,body{padding:0;margin:0;background:#fff;color:#111;font:11pt Arial,sans-serif}' +
+    '.sheet{width:'+page.width+'mm;height:'+page.height+'mm;padding:9mm;overflow:hidden;display:flex;flex-direction:column;gap:2mm;break-inside:avoid}' +
+    '.heading{height:14mm;flex:none;display:flex;justify-content:space-between;align-items:flex-start;gap:10mm}' +
+    '.heading h1{font-size:16pt;margin:0}.heading p{font-size:8pt;margin:1mm 0}' +
+    '.legend{height:'+(details.legend? '10':'0')+'mm;font-size:7pt;overflow:hidden;flex:none}' +
+    '.print-map{width:'+page.mapWidth+'mm;height:'+page.mapHeight+'mm;flex:none;position:relative;overflow:hidden;border:0.2mm solid #666;background:#e9efed}' +
+    '.print-crop{position:absolute;left:'+page.left+'px;top:'+page.top+'px;width:'+crop.width+'px;height:'+crop.height+'px;overflow:hidden;transform:scale('+page.scale+');transform-origin:0 0}' +
+    '.print-map-source{position:absolute;left:-'+crop.x+'px;top:-'+crop.y+'px;width:'+crop.mapWidth+'px;height:'+crop.mapHeight+'px;overflow:hidden}' +
+    '.leaflet-control-container{display:none!important}.signature-map-icon{background:none;border:0}' +
+    '.leaflet-pane,.leaflet-tile-container{position:absolute;left:0;top:0}' +
+    '.leaflet-map-pane{z-index:0}.leaflet-tile-pane{z-index:200}.leaflet-overlay-pane{z-index:400}' +
+    '.leaflet-shadow-pane{z-index:500}.leaflet-marker-pane{z-index:600}.leaflet-tooltip-pane{z-index:650}' +
+    '.leaflet-tile,.leaflet-marker-icon,.leaflet-marker-shadow{position:absolute;left:0;top:0;max-width:none!important;max-height:none!important}' +
+    '.leaflet-overlay-pane svg{position:absolute;left:0;top:0;max-width:none!important;max-height:none!important}' +
+    '.leaflet-tooltip{position:absolute;background:white;border:1px solid #777;padding:2px 5px;font-size:10px;font-weight:bold;white-space:nowrap}' +
+    '@media print{html,body{print-color-adjust:exact;-webkit-print-color-adjust:exact}}';
+  doc.head.append(css);
+  for(const stylesheet of document.querySelectorAll('link[rel="stylesheet"]')){
+    doc.head.append(stylesheet.cloneNode(true));
+  }
+  const sheet=doc.createElement('main');sheet.className='sheet';
+  const heading=doc.createElement('div');heading.className='heading';
+  const headingText=doc.createElement('div');
+  const title=doc.createElement('h1');title.textContent=details.title;
+  headingText.append(title);
+  const date=doc.createElement('p');date.textContent=details.date?new Date().toLocaleString('de-CH'):'';
+  headingText.append(date);heading.append(headingText);
+  const brand=doc.createElement('p');brand.textContent='3 PdF · Lagekarte';heading.append(brand);
+  sheet.append(heading);
+  const paper=doc.createElement('div');paper.className='print-map';
+  const cropContainer=doc.createElement('div');cropContainer.className='print-crop';
+  const sourceContainer=doc.createElement('div');sourceContainer.className='print-map-source';
+  const original=adminMap.getContainer();
+  const selectionVisible=Boolean(mapPrintOutline&&adminMap.hasLayer(mapPrintOutline));
+  if(selectionVisible)adminMap.removeLayer(mapPrintOutline);
+  try{
+    const source=doc.importNode(original,true);
+    source.removeAttribute('id');source.removeAttribute('tabindex');
+    source.style.width=crop.mapWidth+'px';source.style.height=crop.mapHeight+'px';
+    source.style.margin='0';source.style.position='relative';source.style.overflow='hidden';
+    source.classList.add('map-print-static');
+    source.querySelector('.leaflet-control-container')?.remove();
+    const canvases=[...original.querySelectorAll('canvas')],clones=[...source.querySelectorAll('canvas')];
+    clones.forEach((canvas,index)=>{
+      try{canvas.getContext('2d').drawImage(canvases[index],0,0);}catch{/* SVG or tiles remain printable. */}
+    });
+    sourceContainer.append(source);
+  }finally{
+    if(selectionVisible)mapPrintOutline.addTo(adminMap);
+  }
+  cropContainer.append(sourceContainer);paper.append(cropContainer);sheet.append(paper);
+  const legend=doc.createElement('div');legend.className='legend';
+  if(details.legend)legend.textContent='Sichtbare Layer: '+[...mapLayers(),...customMapLayers().map(layer=>layer.id)]
+    .filter(layer=>layerIsVisible(layer)).map(mapLayerLabel).join(' · ');
+  sheet.append(legend);doc.body.append(sheet);
+  return doc;
+}
+async function printMapToPdf(form) {
+  if(!adminMap||geometryEdit||mapPrintSelecting)return;
+  const dataFields=new FormData(form);
+  const details={
+    paper:dataFields.get('paper')==='A3'?'A3':'A4',
+    orientation:dataFields.get('orientation')==='portrait'?'portrait':'landscape',
+    title:String(dataFields.get('title')||'Lagekarte').slice(0,100),
+    legend:dataFields.has('legend'),date:dataFields.has('date')
   };
-  window.addEventListener('afterprint',cleanup,{once:true});
-  adminMap.invalidateSize({pan:false});
-  adminMap.setView(center,zoom,{animate:false});
-  window.print();
+  const preview=content.querySelector('[data-map-print-preview]');
+  const button=preview.querySelector('[data-map-pdf-print]');
+  const status=preview.querySelector('[data-map-preview-status]');
+  const frame=preview.querySelector('[data-map-preview-frame]');
+  button.disabled=true;status.textContent='Kartenkacheln werden vorbereitet …';
+  form.closest('dialog').close();
+  preview.showModal();
+  try{
+    if(mapPrintBounds&&!adminMap.getBounds().contains(mapPrintBounds)){
+      adminMap.fitBounds(mapPrintBounds,{padding:[30,30],maxZoom:18,animate:false});
+    }
+    await mapPrintWaitForTiles();
+    if(!preview.open||!adminMap)return;
+    const crop=mapPrintCrop();
+    const page=mapPrintPageGeometry(details.paper,details.orientation,details.legend,crop);
+    const doc=mapPrintFrameDocument(frame,crop,page,details);
+    const images=[...doc.images];
+    await Promise.race([
+      Promise.all(images.map(image=>image.complete?Promise.resolve():new Promise(resolve=>{
+        image.addEventListener('load',resolve,{once:true});image.addEventListener('error',resolve,{once:true});
+      }))),
+      new Promise(resolve=>window.setTimeout(resolve,8500))
+    ]);
+    if(!preview.open)return;
+    const printedTiles=doc.querySelectorAll('.leaflet-tile').length;
+    const originalTiles=adminMap.getContainer().querySelectorAll('.leaflet-tile').length;
+    if(originalTiles&&!printedTiles)throw new Error('Die Kartenkacheln fehlen in der Druckansicht.');
+    button.disabled=false;
+    status.textContent='Druckansicht bereit. Prüfe die Karte unten und wähle dann «Drucken / Als PDF speichern».';
+  }catch(error){
+    status.textContent='Druckansicht konnte nicht erstellt werden: '+error.message;
+    button.disabled=true;
+  }
 }
 
 function mapPage() {
@@ -4354,8 +4556,18 @@ function mapPage() {
     '<label>Ausrichtung<select name="orientation"><option value="landscape">Querformat</option><option value="portrait">Hochformat</option></select></label>' +
     '<label><input type="checkbox" name="legend" checked> Sichtbare Layer als Legende anzeigen</label>' +
     '<label><input type="checkbox" name="date" checked> Druckdatum anzeigen</label>' +
-    '<p class="muted">Im Druckfenster «Als PDF speichern» wählen. Gedruckt wird der aktuelle Kartenausschnitt mit sichtbaren Layern.</p>' +
+    '<fieldset class="map-print-area-choice"><legend>Druckbereich</legend>' +
+    '<p data-map-pdf-area>'+ (mapPrintBounds ? 'Ausgewählter Kartenausschnitt' : 'Aktuelle Kartenansicht') +'</p>' +
+    '<div class="map-row-actions"><button type="button" class="secondary" data-map-pdf-select>Bereich auf Karte auswählen</button>' +
+    '<button type="button" class="secondary" data-map-pdf-full>Ganze Ansicht</button></div></fieldset>' +
+    '<p class="muted">«Bereich auswählen»: zwei gegenüberliegende Ecken auf der Karte anklicken. Anschliessend erscheint eine Druckvorschau.</p>' +
     '<button class="primary" type="submit">PDF erstellen</button></form></dialog>';
+  const printPreview='<dialog class="map-print-preview-dialog" data-map-print-preview aria-label="PDF-Druckvorschau">' +
+    '<div class="map-gallery-header"><h3>Druckvorschau der Lagekarte</h3>' +
+    '<div class="map-row-actions"><button type="button" class="primary" data-map-pdf-print disabled>Drucken / Als PDF speichern</button>' +
+    '<button type="button" class="secondary" data-map-preview-close>Schliessen</button></div></div>' +
+    '<p class="muted" role="status" data-map-preview-status>Druckansicht wird vorbereitet …</p>' +
+    '<iframe title="Druckvorschau der ausgewählten Lagekarte" data-map-preview-frame></iframe></dialog>';
   const defaultDialog=writable.length?'<dialog class="map-gallery map-default-dialog" data-map-default-dialog aria-labelledby="map-default-title">' +
     '<div class="map-gallery-header"><h3 id="map-default-title">Standardstil</h3><button type="button" class="secondary" data-map-default-close>Schliessen</button></div>' +
     '<form class="form" data-map-default-form><label>Objekttyp<select name="kind" data-map-default-kind>' +
@@ -4365,7 +4577,11 @@ function mapPage() {
     '<button class="primary" type="submit">Standardstil speichern</button></form></dialog>':'';
   return '<h2>Lagekarte</h2>' + locationControls +
     '<div class="map-tools"><button type="button" class="secondary" data-map-pdf-open>Karte als PDF speichern</button></div>' +
-    pdfDialog+defaultDialog+'<fieldset class="map-layers"><legend>Sichtbare Layer</legend>' + layers +
+    pdfDialog+printPreview+defaultDialog+
+    '<div class="map-print-select-info" data-map-print-select-info hidden role="status">' +
+    '<span data-map-print-select-message>Wähle die erste Ecke des Druckbereichs auf der Karte.</span>' +
+    '<button type="button" class="secondary" data-map-print-select-cancel>Abbrechen</button></div>' +
+    '<fieldset class="map-layers"><legend>Sichtbare Layer</legend>' + layers +
     '<span data-custom-map-layers>' + customLayerControls() + '</span><span data-map-import-layers>' + importedMapLayers() + '</span>' +
     '<span class="map-url-layers" data-swisstopo-layers>' + swisstopoLayerControls() + '</span></fieldset>' + swisstopo +
     customLayerForm() + target + gallery +
