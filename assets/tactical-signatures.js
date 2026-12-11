@@ -316,16 +316,20 @@ globalThis.tacticalSignatures = (() => {
     const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+width+' '+height+'" width="'+width+'" height="'+height+'"><defs>'+definitions.join('')+'</defs><g fill="none" stroke="'+escape(color)+'" color="'+escape(color)+'" stroke-width="'+weight+'" stroke-linejoin="round" stroke-linecap="round"'+dash+'><g'+mask+'>'+body+'</g>'+marks.join('')+labels.join('')+'</g></svg>';
     return {svg,minX,minY,maxX,maxY};
   }
-  function layer(L,map,entry,controls,values={},boundaries=[]) {
+  function layer(L,map,entry,controls,values={},boundaries=[],editable=false) {
     if(entry.draw==='point') {
       const rendered=renderPoint(entry,values);
-      return L.marker(controls[0],{interactive:false,icon:L.divIcon({className:'signature-map-icon',html:rendered.svg,iconSize:[rendered.size.width,rendered.size.height],iconAnchor:[rendered.anchor.x,rendered.anchor.y]})});
+      return L.marker(controls[0],{interactive:editable,bubblingMouseEvents:false,icon:L.divIcon({className:'signature-map-icon',html:rendered.svg,iconSize:[rendered.size.width,rendered.size.height],iconAnchor:[rendered.anchor.x,rendered.anchor.y]})});
     }
     if(controls.length<entry.minimum)return L.polyline(controls,{color:values.lineColor || '#171717',dashArray:'4 4',interactive:false});
     const shape=geometry(entry,controls,values),project=p=>map.project(p),base=project(controls[0]),east=project(destination(controls[0],1000,90));
     const result=draw(entry,shape.map(project),values,{controls:controls.map(project),pxPerMetre:Math.hypot(east.x-base.x,east.y-base.y)/1000,boundaries:boundaries.map(line=>line.map(project))});
     const svg=new DOMParser().parseFromString(result.svg,'image/svg+xml').documentElement;
-    return L.svgOverlay(svg,L.latLngBounds(map.unproject([result.minX,result.maxY]),map.unproject([result.maxX,result.minY])),{interactive:false});
+    const artwork=L.svgOverlay(svg,L.latLngBounds(map.unproject([result.minX,result.maxY]),map.unproject([result.maxX,result.minY])),{interactive:false});
+    if(!editable)return artwork;
+    const hitStyle={color:values.lineColor || '#171717',weight:Math.max(16,Number(values.lineWidth || 2)+12),opacity:.001,fillOpacity:.001,interactive:true,bubblingMouseEvents:false};
+    const hit=entry.kind==='area'?L.polygon(shape,hitStyle):L.polyline(shape,hitStyle);
+    return L.featureGroup([artwork,hit]);
   }
   function preview(entry,values={}) {
     if(entry.draw==='point')return renderPoint(entry,values).svg;
